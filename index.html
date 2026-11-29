@@ -265,7 +265,10 @@ footer { font-size: 13px; color: var(--muted); max-width: 90ch; }
 .ratechoose { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ratechoose .q { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 14px; }
 .ratechoose > button:not(.linkbtn) { font: 14px var(--body); text-align: left; border: 1.25px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 10px 12px; cursor: pointer; display: grid; gap: 3px; }
-.ratechoose > button:not(.linkbtn):hover { border-color: var(--accent); }
+@media (hover: hover) { .ratechoose > button:not(.linkbtn):hover { border-color: var(--accent); } }
+.ratechoose > button, .wznav button, .yearpick button, .chip { touch-action: manipulation; }
+body.wz-open .totop { display: none; }
+.wzsaved { font-size: 13px; color: #0b5d3b; margin: 4px 0 0; }
 .ratechoose > button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .ratechoose > button span { font-size: 13px; color: var(--muted); line-height: 1.4; }
 .ratechoose > button small { font-size: 11.5px; color: var(--muted); }
@@ -1775,6 +1778,7 @@ function chooser(id, inSetup) {
 
 function renderSetup() {
   const el = $('setup'); if (!el) return;
+  document.body.classList.toggle('wz-open', !!WZ.open);
   if (!WZ.open) { el.className = 'card setup closed'; el.innerHTML = `<span>${setupDone ? 'Guided set-up done.' : 'New here?'}</span> <button class="btn small" data-wz="open">${setupDone ? 'Run guided set-up again' : 'Start guided set-up'}</button>`; return; }
   el.className = 'card setup';
   const st = WZ.step, bar = `<div class="wzbar">${['Fields','Role','Year','Rate','Done'].map((x, i) => `<span class="${i + 1 === st ? 'on' : i + 1 < st ? 'done' : ''}">${i + 1}. ${x}</span>`).join('')}</div>`;
@@ -1789,7 +1793,7 @@ function renderSetup() {
   else if (st === 4) {
     const e = EL[WZ.q];
     body = `<p class="hint" style="margin:0">Question ${WZ.q + 1} of 12 · Year ${plan.year}</p><div class="qbar"><i style="width:${(WZ.q / 12) * 100}%"></i></div>
-      <h2>(${e.id}) ${esc(e.name)}</h2><p class="hint" style="margin:2px 0 0">Rule 6(2)(${e.id}): ${esc(e.req)}</p>${chooser(e.id, true)}
+      ${WZ.last && WZ.q > 0 ? `<p class="wzsaved">✓ ${esc(WZ.last)}</p>` : ''}<h2>(${e.id}) ${esc(e.name)}</h2><p class="hint" style="margin:2px 0 0">Rule 6(2)(${e.id}): ${esc(e.req)}</p>${chooser(e.id, true)}
       <div class="wznav"><button class="btn" data-wz="qback">Back</button><button class="btn" data-wz="qskip">Skip this one</button></div>`;
   } else {
     const y = plan.year, g = EL.filter(e => gapAt(e, y) > 0).sort((a, b) => gapAt(b, y) - gapAt(a, y));
@@ -2114,7 +2118,13 @@ document.addEventListener('click', e => {
   if (d.wzyear) { plan.year = Number(d.wzyear); savePlan(); WZ.step = 4; WZ.q = 0; renderSetup(); renderPlan(); return; }
   if (d.ratepick !== undefined) {
     const [id, l] = d.ratepick.split(':'); setRating(id, l);
-    if (WZ.open && WZ.step === 4 && b.closest('#setup')) { WZ.q++; if (WZ.q >= 12) WZ.step = 5; renderSetup(); }
+    if (WZ.open && WZ.step === 4 && b.closest('#setup')) {
+      if (Date.now() - (WZ.t || 0) < 300) return;   // ignore a second tap landing on the next question
+      WZ.t = Date.now(); WZ.last = l ? `(${id}) saved as “${PLAIN[l]}”` : '';
+      WZ.q++; if (WZ.q >= 12) WZ.step = 5; renderSetup();
+      if (document.activeElement) document.activeElement.blur();
+      const top = $('setup').getBoundingClientRect().top; if (top < 0 || top > window.innerHeight * 0.4) $('setup').scrollIntoView({ block: 'start' });
+    }
     else RO = null;
     renderPlan(); return;
   }
