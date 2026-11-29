@@ -167,6 +167,9 @@ details.catch summary { cursor: pointer; color: var(--accent); }
 .fields .warn { margin: 10px 0 0; }
 .libbar { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin: 8px 0 4px; }
 .libctx { font-size: 14px; color: var(--muted); }
+.badge.nz { color: #0b5d3b; border-color: #9fd2b8; background: #eaf7f0; font-weight: 600; }
+.more-opts summary { font-size: 13px; color: var(--accent); cursor: pointer; margin: 4px 0 2px; }
+.nudge { color: #8a4b00; }
 .libtopic { flex: 1 1 220px; min-width: 0; width: 100%; max-width: 100%; }
 .liball { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
 .libdl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; }
@@ -1270,7 +1273,9 @@ function yearOf(r) {
   if (S === 2) return s1 >= 2 ? 3 : 2;        // management, design, judgement elements start in year 2–3
   return r.st.includes(4) ? 5 : 4;            // items that also serve assessment preparation sit in year 5
 }
-RES.forEach((r, i) => { r.y = yearOf(r); r.i = i; });
+const NZP = /Engineering New Zealand|Engineering NZ|\bMBIE\b|Ministry|BRANZ|New Zealand|\bNZ\b|NZGS|SESOC|NZSEE|QuakeCoRE|Auckland|Wellington|Christchurch|Waikato|Tauranga|Queenstown|Waitaki|Watercare|Natural Hazards|\bNHC\b|\bEQC\b|Toka Tū Ake|SCNZ|\bHERA\b|Timber Unlimited|Waka Kotahi|\bNZTA\b|Registration Authority|Retrolens|\bLINZ\b|\bGNS\b|Te Pūkenga|Massey|University of Canterbury|University of Auckland|Te Herenga Waka|University of Otago|Lincoln University|\bAUT\b|Engineering General Practitioners|\bEGP\b|WorkSafe|ACE New Zealand|\bCEAS\b|Tiaki Wai|Co-Lab|Kāinga Ora|Legislation|Aotearoa|Māori/;
+const isNZ = r => { let h = ''; try { h = new URL(r.u).hostname; } catch (_) {} return /\.nz$/.test(h) || NZP.test(r.by); };
+RES.forEach((r, i) => { r.y = yearOf(r); r.i = i; r.nz = isNZ(r); });
 // Foundation items worth repeating later in the pathway as a refresher.
 const RF = {
   'Code of Ethical Conduct':5, 'Practice Note 8: Being ethical':4, 'Health and Safety at Work Act: introduction for engineers':4,
@@ -1496,11 +1501,12 @@ function resItem(r) {
   const cx = isCross(r) ? `<span class="badge cross">Cross-field: ${esc(r.x)}</span>` : '';
   const acc = `<span class="badge acc-${r.a}">${ACC[r.a]}${r.p ? ' · ' + esc(r.p) : ''}</span>`;
   const lvb = r.lv && FSEL.has('General Practice') ? `<span class="badge lv" title="Draft GP BoKS level">GP: ${r.lv.map(x => LVL[x]).join(', ')}</span>` : '';
+  const nzb = r.nz ? '<span class="badge nz">NZ</span>' : '';
   const old = r.old ? `<span class="badge old">${/^\d/.test(r.old) ? 'Dated ' + r.old : 'Past listing'}</span>` : '';
   const tags = (typeof r.els === 'string' ? r.els.split('') : r.els);
   const tg = tags.length === 12 ? 'All elements' : tags.map(x => `(${x})`).join(' ');
   const fl = (r.f ? ` · ${esc(r.f.filter(x => FSEL.has(x)).join(', '))}` : '') + (r.sec ? ` · ${esc(r.sec.map(x => SECN[x]).join(', '))}` : '');
-  return `<li class="res"><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a><span class="meta">${yr}${esc(r.by)} ${prof}${kind}${acc}${lvb}${old}${cx}</span><span class="why">${esc(r.w)}${r.chk ? ' <i class="hint">Page access unconfirmed.</i>' : ''}${r.cv ? `<br><i class="cv">Note: ${esc(r.cv)}</i>` : ''}${r.a === 'members' ? `<br><i class="cv">Engineering NZ members only.</i>` : ''}</span><span class="tags">${tg}${fl}</span></li>`;
+  return `<li class="res"><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a><span class="meta">${yr}${esc(r.by)} ${prof}${kind}${nzb}${acc}${lvb}${old}${cx}</span><span class="why">${esc(r.w)}${r.chk ? ' <i class="hint">Page access unconfirmed.</i>' : ''}${r.cv ? `<br><i class="cv">Note: ${esc(r.cv)}</i>` : ''}${r.a === 'members' ? `<br><i class="cv">Engineering NZ members only.</i>` : ''}</span><span class="tags">${tg}${fl}</span></li>`;
 }
 function ctxRes() {
   let list = RES;
@@ -1515,7 +1521,9 @@ function resFor() {
   return list;
 }
 const ORDER = {enz:0, eng:1, gov:2, uni:3, res:4, prof:5};
-function sortRes(list) { return list.slice().sort((a, b) => (a.y - b.y) || (ORDER[a.g] - ORDER[b.g])); }
+const ACCR = {free:0, reg:1, audit:1, members:2, mt:3, plat:3, check:4, paid:5, enrol:6};
+function sortRes(list) { return list.slice().sort((a, b) => (a.y - b.y) || (b.nz - a.nz) || ((ACCR[a.a] ?? 4) - (ACCR[b.a] ?? 4)) || (ORDER[a.g] - ORDER[b.g])); }
+function rankPick(list) { return list.slice().sort((a, b) => (b.nz - a.nz) || ((ACCR[a.a] ?? 4) - (ACCR[b.a] ?? 4)) || (a.y - b.y) || (ORDER[a.g] - ORDER[b.g])); }
 function detailRes(list) {
   if (state.el) {
     const g = groupBy(sortRes(list.filter(r => r.els.length < 12)), state.el);
@@ -1711,15 +1719,22 @@ function resFor_el_year(id, y) { return sortRes(visRes().filter(r => r.els.inclu
 function earlierRes(id, y) { return sortRes(visRes().filter(r => r.els.includes(id) && r.y < y && r.rf !== y)); }
 
 function pickRow(id, r, chosen, showYear) {
-  return `<label><input type="checkbox" data-pick="${id}" value="${esc(r.t)}" ${chosen.has(r.t) ? 'checked' : ''}><span>${esc(r.t)}<br><span class="meta">${r.rf === plan.year ? '<b>Refresher</b> · ' : ''}${showYear ? 'Year ' + r.y + ' · ' : ''}${esc(r.by)} · ${r.k ? KIND[r.k] + ' · ' : ''}${r.a === 'members' ? '<span class="badge acc-members">Members</span>' : ACC[r.a]}${r.p ? ' (' + esc(r.p) + ')' : ''}${isCross(r) ? ' · cross-field' : ''}${r.cv ? `<br><i>${esc(r.cv)}</i>` : ''}</span></span></label>`;
+  return `<label><input type="checkbox" data-pick="${id}" value="${esc(r.t)}" ${chosen.has(r.t) ? 'checked' : ''}><span>${esc(r.t)}<br><span class="meta">${r.rf === plan.year ? '<b>Refresher</b> · ' : ''}${showYear ? 'Year ' + r.y + ' · ' : ''}${r.nz ? '<span class="badge nz">NZ</span> ' : ''}${esc(r.by)} · ${r.k ? KIND[r.k] + ' · ' : ''}${r.a === 'members' ? '<span class="badge acc-members">Members</span>' : ACC[r.a]}${r.p ? ' (' + esc(r.p) + ')' : ''}${isCross(r) ? ' · cross-field' : ''}${r.cv ? `<br><i>${esc(r.cv)}</i>` : ''}</span></span></label>`;
 }
 
 function optionGroups(id, list, chosen, showYear) {
-  const g = groupBy(list, id);
-  const card = x => `<div class="optgroup"><h5>${esc(x.k)} <small>${x.v.length} option${x.v.length > 1 ? 's' : ''}${x.v.some(r => r.a === 'members') ? `, ${x.v.filter(r => r.a === 'members').length} for members` : ''}</small>${x.fit ? '<span class="fit">Suits your role</span>' : ''}</h5><div class="picks">${x.v.map(r => pickRow(id, r, chosen, showYear)).join('')}</div></div>`;
-  if (!RSEL.size) return g.map(card).join('');
-  const main = g.filter(x => x.fit || x.k.endsWith('technical') || x.k.startsWith('Cross-field') || !x.v.some(r => r.roles.length)), rest = g.filter(x => !main.includes(x));
-  return main.map(card).join('') + (rest.length ? `<details class="catch"><summary>Options for other roles (${rest.reduce((n, x) => n + x.v.length, 0)})</summary><div style="margin-top:6px">${rest.map(card).join('')}</div></details>` : '');
+  const g = groupBy(list, id).map(x => ({ ...x, v: rankPick(x.v), nz: x.v.filter(r => r.nz).length }));
+  g.sort((a, b) => (b.fit - a.fit) || ((a.k === 'Other options') - (b.k === 'Other options')) || ((b.nz > 0) - (a.nz > 0)) || (b.v.length - a.v.length));
+  const TOP = 3;
+  const card = x => {
+    const first = x.v.filter((r, i) => i < TOP || chosen.has(r.t)), rest = x.v.filter(r => !first.includes(r));
+    return `<div class="optgroup"><h5>${esc(x.k)} <small>${x.v.length} option${x.v.length > 1 ? 's' : ''}${x.nz ? `, ${x.nz} from NZ` : ''}</small>${x.fit ? '<span class="fit">Suits your role</span>' : ''}</h5><div class="picks">${first.map(r => pickRow(id, r, chosen, showYear)).join('')}</div>${rest.length ? `<details class="more-opts"><summary>${rest.length} more option${rest.length > 1 ? 's' : ''}</summary><div class="picks">${rest.map(r => pickRow(id, r, chosen, showYear)).join('')}</div></details>` : ''}</div>`;
+  };
+  let main = g, other = [];
+  if (RSEL.size) { main = g.filter(x => x.fit || x.k.endsWith('technical') || x.k.startsWith('Cross-field') || x.k.startsWith('General practice') || !x.v.some(r => r.roles.length)); other = g.filter(x => !main.includes(x)); }
+  const SHOW = 4, lead = main.slice(0, SHOW), more = main.slice(SHOW).concat(other);
+  const n = more.reduce((k, x) => k + x.v.length, 0);
+  return lead.map(card).join('') + (more.length ? `<details class="catch"><summary>More topics (${more.length} topic${more.length > 1 ? 's' : ''}, ${n} option${n > 1 ? 's' : ''})</summary><div style="margin-top:6px">${more.map(card).join('')}</div></details>` : '');
 }
 
 function renderYears() {
@@ -1799,7 +1814,7 @@ function rowHTML(el, y, P) {
   if (P.sel[el.id]) {
     const nl = nextLv(r ? r.l : 'N'), chosen = new Set(P.res[el.id] || []);
     const now = resFor_el_year(el.id, y), old = earlierRes(el.id, y);
-    const catchup = gp > 0 && old.length ? `<details class="catch"><summary>Catch-up: ${old.length} resource${old.length > 1 ? 's' : ''} first suggested in earlier years</summary><div style="margin-top:6px">${optionGroups(el.id, old, chosen, true)}</div></details>` : '';
+    const catchup = gp > 0 && old.length ? `<details class="catch"><summary>Catch-up options from earlier years</summary><div style="margin-top:6px">${optionGroups(el.id, old, chosen, true)}</div></details>` : '';
     const ev = plan.ev[el.id] || [];
     h += `<div class="plan-exp">
       <div><h4>Aim by end of Year ${y}: ${PLAIN[t]}</h4><p>${esc(LV[el.id][t])}</p>
@@ -1818,8 +1833,8 @@ function rowHTML(el, y, P) {
           <input type="text" id="evr-${el.id}" placeholder="Who reviewed it">
           <button class="btn" data-evadd="${el.id}">Add evidence</button>
         </div></div>
-      <div><h4>Options for <span style="text-transform:none">rule 6(2)(${el.id})</span> in Year ${y} (${now.length})</h4>${now.length ? `<p class="hint" style="margin:0 0 6px">Grouped by topic. Choose one or more from the groups that fit your work.</p>${optionGroups(el.id, now, chosen, false)}` : `<p class="hint">No new resources for this element in Year ${y}${FSEL.size ? '' : '; choose your practice fields to see technical resources'}.${old.length && !(gp > 0) ? ` ${old.length} were suggested in earlier years.` : ''}</p>`}${catchup}
-        <p class="hint" style="margin:8px 0 0">${chosen.size} chosen.</p></div>
+      <div><h4>Options for <span style="text-transform:none">rule 6(2)(${el.id})</span> in Year ${y}</h4>${now.length ? `<p class="hint" style="margin:0 0 6px">Pick one or two to start: most of your growth will come from project work. NZ guidance is listed first in each topic.</p>${optionGroups(el.id, now, chosen, false)}` : `<p class="hint">No new resources for this element in Year ${y}${FSEL.size ? '' : '; choose your practice fields to see technical resources'}.${old.length && !(gp > 0) ? ` ${old.length} were suggested in earlier years.` : ''}</p>`}${catchup}
+        <p class="hint" style="margin:8px 0 0">${chosen.size} chosen.${chosen.size > 2 ? ' <span class="nudge">That’s plenty for one element this year. Finish these before adding more.</span>' : ''}</p></div>
     </div>`;
   }
   return h;
@@ -1883,8 +1898,10 @@ function renderPlanSummary() {
   const allRes = [...new Set(sel.flatMap(e => P.res[e.id] || []))].map(t => RES.find(r => r.t === t)).filter(Boolean);
   const mem = allRes.filter(r => r.a === 'members').length;
   const n = FSEL.size, nOff = [...FSEL].filter(f => f !== 'General Practice').length, cpd = 40 + 15 * Math.max(0, nOff - 1), tt = totals(allRes);
+  const nEl = sel.length, load = nEl > 4 || allRes.length > 8 || (tt.hrs && tt.hrs > cpd);
+  const loadMsg = load ? `<p class="nudge" style="margin:6px 0 0">This is a full plan: ${nEl} element${nEl === 1 ? '' : 's'} and ${allRes.length} resource${allRes.length === 1 ? '' : 's'}${tt.hrs ? `, about ${tt.hrs} hours` : ''}. Three or four elements and one or two resources each is plenty for a year; you can add more once these are done.</p>` : (allRes.length ? '<p class="hint" style="margin:6px 0 0">A manageable plan. Most growth will come from the project work you note under each element.</p>' : '');
   $('plan-summary').innerHTML = `<div><h3>Plan summary · Year ${y}</h3>${P.goal ? `<p style="margin:4px 0 0"><b>Goal:</b> ${esc(P.goal)}</p>` : ''}${n ? `<p style="margin:4px 0 0"><b>Practice fields:</b> ${esc([...FSEL].map(fplan).join(', '))}${SSEL.size ? ` · ${esc([...SSEL].map(x => SECN[x]).join(', '))}` : ''}</p>` : ''}${RSEL.size ? `<p style="margin:4px 0 0"><b>Role:</b> ${esc([...RSEL].map(r => ROLEN[r]).join(', '))}</p>` : ''}</div>
-    <div class="shortlist"><div><b>${allRes.length}</b><span>options chosen</span></div><div><b>${tt.cost ? (tt.from ? 'from ' : '') + '$' + tt.cost.toLocaleString('en-NZ') : '$0'}</b><span>known cost (NZD)${tt.unpriced ? `; ${tt.unpriced} paid item${tt.unpriced > 1 ? 's' : ''} without a price` : ''}</span></div><div><b>${tt.hrs || '?'} of ${cpd}</b><span>CPD hours listed, of your yearly target${tt.hrs ? '' : ' (most items don’t list hours)'}</span></div>${mem ? `<div><b>${mem}</b><span>members-only resources</span></div>` : ''}</div>
+    <div class="shortlist"><div><b>${allRes.length}</b><span>options chosen</span></div><div><b>${tt.cost ? (tt.from ? 'from ' : '') + '$' + tt.cost.toLocaleString('en-NZ') : '$0'}</b><span>known cost (NZD)${tt.unpriced ? `; ${tt.unpriced} paid item${tt.unpriced > 1 ? 's' : ''} without a price` : ''}</span></div><div><b>${tt.hrs || '?'} of ${cpd}</b><span>CPD hours listed, of your yearly target${tt.hrs ? '' : ' (most items don’t list hours)'}</span></div>${mem ? `<div><b>${mem}</b><span>members-only resources</span></div>` : ''}</div>${loadMsg}
     ${sel.map(el => { const r = rating(el.id, y), gp = gapAt(el, y); return `<div><b>(${el.id}) ${esc(el.name)}</b> · now: ${r ? PLAIN[r.l].toLowerCase() : 'not rated'}; aim: ${PLAIN[target(el, y)].toLowerCase()}${gp > 0 && openSince(el, y) < y ? ` · gap open since Year ${openSince(el, y)}` : ''}
       ${P.how[el.id] ? `<br>${esc(P.how[el.id])}` : ''}
       ${(P.res[el.id] || []).length ? `<ul>${P.res[el.id].map(t => { const x = RES.find(q => q.t === t); return x ? `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> · ${esc(x.by)}${x.a === 'members' ? ' · Members' : ''}${x.p ? ' · ' + esc(x.p) : ''}</li>` : ''; }).join('')}</ul>` : ''}
