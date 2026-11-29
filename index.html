@@ -171,7 +171,6 @@ details.catch summary { cursor: pointer; color: var(--accent); }
 .more-opts summary { font-size: 13px; color: var(--accent); cursor: pointer; margin: 4px 0 2px; }
 .nudge { color: #8a4b00; }
 .libtopic { flex: 1 1 220px; min-width: 0; width: 100%; max-width: 100%; }
-.liball { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
 .libdl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; }
 .libdl .linkbtn { font-size: 13px; }
 .libgrid .res.pickable { position: relative; padding-left: 30px; }
@@ -550,7 +549,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
   <section class="card" id="library" data-v="library">
     <h2>Resource library</h2>
-    <p class="hint" style="margin:4px 0 0">Search or browse by topic, tick the links you want, and download them as a list. Without ticks, the download includes everything shown. Follows your selection on the map and your practice fields unless you include all fields. Each resource is suggested once, in the pathway year shown. <b>Members</b> marks resources that need a professional body membership. Prices are as published in November 2026 (NZD unless stated); Coursera and edX audit access varies by course.</p>
+    <p class="hint" style="margin:4px 0 0">Search or browse by topic, tick the links you want, and download them as a list. Without ticks, the download includes everything shown. Searching or picking a topic covers every practice field, with yours listed first; plain browsing follows your fields and your selection on the map. Each resource is suggested once, in the pathway year shown. <b>Members</b> marks resources that need a professional body membership. Prices are as published in November 2026 (NZD unless stated); Coursera and edX audit access varies by course.</p>
     <div class="libbar">
       <div class="seg" role="group" aria-label="Source">
         <button data-grp="all">All</button><button data-grp="enz">Engineering NZ</button><button data-grp="eng">Other engineering bodies</button><button data-grp="gov">Government</button><button data-grp="uni">Universities</button><button data-grp="res">Research</button><button data-grp="prof">Other professions</button>
@@ -563,7 +562,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
       </div>
       <input type="search" id="libq" class="libsearch" placeholder="Search title, provider or topic" aria-label="Search resources">
       <select id="libtopic" class="libsearch libtopic" aria-label="Browse by topic"></select>
-      <label class="liball"><input type="checkbox" id="liball"> Include all practice fields</label>
       <div class="libctx" id="libctx"></div>
     </div>
     <div class="libdl" id="libdl" role="group" aria-label="Download a list of links">
@@ -1577,7 +1575,7 @@ const FGRP = {
   'General Practice':'Engineering General Practitioners (EGP), NZ Geotechnical Society, SESOC, Water New Zealand'
 };
 
-const state = { libn:12, q:'', el:null, stage:null, prov:null, done:{}, grp:'all', kind:'all', scope:'all', xt:null, topic:'', allf:false, list:[] };
+const state = { libn:12, q:'', el:null, stage:null, prov:null, done:{}, grp:'all', kind:'all', scope:'all', xt:null, topic:'', list:[] };
 const LIBSEL = new Set();
 let FSEL = new Set();
 try { FSEL = new Set((JSON.parse(localStorage.getItem('cpeng-fields') || '[]') || []).filter(f => FIELDS.includes(f))); } catch (_) { FSEL = new Set(); }
@@ -1705,8 +1703,10 @@ function ctxRes() {
   else if (state.stage) list = list.filter(r => stageOfYear(r.y) === state.stage || (r.rf && stageOfYear(r.rf) === state.stage));
   return list;
 }
+// Searching, browsing a topic, or having no fields chosen covers every practice field; plain browsing follows your fields.
+const libAll = () => !!(state.q || state.topic || state.xt || !FSEL.size);
 function resFor() {
-  let list = state.allf ? RES.slice() : RES.filter(fieldOk);
+  let list = libAll() ? RES.slice() : RES.filter(fieldOk);
   if (state.el) list = list.filter(r => r.els.includes(state.el));
   else if (state.stage) list = list.filter(r => stageOfYear(r.y) === state.stage || (r.rf && stageOfYear(r.rf) === state.stage));
   return list;
@@ -1745,23 +1745,22 @@ function renderLibrary() {
     else if (k === 'ft') list = list.filter(r => r.ft === v);
     else if (k === 'fd') list = list.filter(r => r.f && r.f.includes(v)); }
   if (state.q) { const ws = state.q.toLowerCase().split(/\s+/).filter(Boolean); list = list.filter(r => { const txt = [r.t, r.by, r.w, r.x || '', (r.f || []).join(' '), r.d || '', r.cv || '', r.gm ? GPM[r.gm] : '', r.ft ? FTN[r.ft] : ''].join(' ').toLowerCase(); return ws.every(w => txt.includes(w)); }); }
-  const hidden = state.allf ? 0 : ctxRes().filter(r => !fieldOk(r)).length;
+  const hidden = libAll() ? 0 : ctxRes().filter(r => !fieldOk(r)).length;
   let ctx = 'All stages and elements';
   if (state.el) ctx = `Element (${state.el}) ${esc(EL.find(x => x.id === state.el).name)}`;
   else if (state.stage) ctx = `Stage: ${esc(ST.find(x => x.id === state.stage).name)}`;
   const sel = state.el || state.stage;
-  const fx = state.allf ? 'all practice fields' : FSEL.size ? `${FSEL.size} practice field${FSEL.size > 1 ? 's' : ''}` : 'no practice field chosen';
-  $('libctx').innerHTML = `Showing <b>${list.length}</b> for ${ctx}, ${fx}${hidden ? ` · ${hidden} technical items for other fields hidden` : ''}${state.xt ? ` · topic: ${esc(state.xt)} <button data-xt="">Clear topic</button>` : ''}${sel ? ' <button data-clear="1">Show all</button>' : ''}`;
+  const fx = libAll() ? (FSEL.size ? 'all practice fields, yours first' : 'all practice fields') : `${FSEL.size} practice field${FSEL.size > 1 ? 's' : ''}`;
+  $('libctx').innerHTML = `Showing <b>${list.length}</b> for ${ctx}, ${fx}${hidden ? ` · ${hidden} technical items for other fields hidden (search or pick a topic to include them)` : ''}${state.xt ? ` · topic: ${esc(state.xt)} <button data-xt="">Clear topic</button>` : ''}${sel ? ' <button data-clear="1">Show all</button>' : ''}`;
   { const bt = (a, v) => { const b = document.querySelector(`[data-${a}="${v}"]`); return b ? b.textContent : v; }, F = [];
     if (state.grp !== 'all') F.push(['grp', bt('grp', state.grp)]);
     if (state.kind !== 'all') F.push(['kind', bt('kind', state.kind)]);
     if (state.scope && state.scope !== 'all') F.push(['scope', bt('scope', state.scope)]);
     if (state.q) F.push(['q', `“${state.q}”`]);
     if (state.topic) { const op = $('libtopic').selectedOptions[0]; F.push(['topic', op ? op.textContent : state.topic]); }
-    if (state.allf) F.push(['allf', 'All practice fields']);
     if (F.length) $('libctx').insertAdjacentHTML('beforeend', `<div class="fchips">Filters: ${F.map(([k, v]) => `<button class="fchip" data-libclr="${k}" aria-label="Remove filter ${esc(v)}">${esc(v)} ×</button>`).join('')}${F.length > 1 ? '<button class="linkbtn" data-libclr="all">Reset filters</button>' : ''}</div>`);
   }
-  const all = sortRes(list), cap = MOB.matches ? state.libn : all.length;
+  const all = libAll() && FSEL.size ? sortRes(list).sort((a, b) => fieldOk(b) - fieldOk(a)) : sortRes(list), cap = MOB.matches ? state.libn : all.length;
   state.list = all; renderLibSel();
   $('libgrid').innerHTML = (all.slice(0, cap).map(r => resItem(r).replace('<li class="res">', `<li class="res pickable"><input type="checkbox" class="libpick" data-libpick="${r.i}" aria-label="Add ${esc(r.t)} to download list" ${LIBSEL.has(r.i) ? 'checked' : ''}>`)).join('') || '<li class="hint">No resources in this group for the current selection.</li>') + (all.length > cap ? `<li><button class="btn" data-more="1" style="width:100%">Show more (${all.length - cap} left)</button></li>` : '');
 }
@@ -1781,11 +1780,6 @@ function libTopics() {
 function libChosen() { return LIBSEL.size ? RES.filter(r => LIBSEL.has(r.i)) : state.list; }
 function renderLibSel() {
   let extra = '';
-  if (!state.allf && (state.q || state.topic)) {
-    const keep = state.allf; state.allf = true; const save = state.list;
-    const n = libCount(); state.allf = keep; state.list = save;
-    if (n > state.list.length) extra = ` · ${n - state.list.length} more in other fields: tick “Include all practice fields”`;
-  }
   { const n = libChosen().length, L = { html:`Download web page (${n} links)`, csv:`Download spreadsheet, CSV (${n} rows)`, copy:`Copy ${n} links` };
     document.querySelectorAll('[data-libdl]').forEach(b => { b.textContent = L[b.dataset.libdl]; b.disabled = !n; }); }
   $('libsel-msg').textContent = (LIBSEL.size ? `${LIBSEL.size} ticked` : `${state.list.length} shown; tick to choose`) + extra;
@@ -1863,7 +1857,6 @@ document.addEventListener('click', e => {
   if (t.dataset.libclr) { const k = t.dataset.libclr, all = k === 'all';
     if (all || k === 'grp') state.grp = 'all'; if (all || k === 'kind') state.kind = 'all'; if (all || k === 'scope') state.scope = 'all';
     if (all || k === 'q') { state.q = ''; $('libq').value = ''; } if (all || k === 'topic') { state.topic = ''; $('libtopic').value = ''; }
-    if (all || k === 'allf') { state.allf = false; $('liball').checked = false; }
     state.libn = 12; renderLibrary(); return; }
   if (t.dataset.grp) { state.grp = t.dataset.grp; renderLibrary(); return; }
   if (t.dataset.kind) { state.kind = t.dataset.kind; renderLibrary(); return; }
@@ -2555,7 +2548,6 @@ $('plan').addEventListener('click', async e => {
 });
 $('libq').addEventListener('input', e => { state.q = e.target.value.trim(); state.libn = 12; renderLibrary(); });
 $('libtopic').addEventListener('change', e => { state.topic = e.target.value; state.libn = 12; renderLibrary(); });
-$('liball').addEventListener('change', e => { state.allf = e.target.checked; state.libn = 12; renderLibrary(); });
 $('libgrid').addEventListener('change', e => { const c = e.target.closest('[data-libpick]'); if (!c) return; const i = Number(c.dataset.libpick); c.checked ? LIBSEL.add(i) : LIBSEL.delete(i); renderLibSel(); });
 async function libDownload(kind) {
   const list = libChosen(), msg = $('libdl-msg');
