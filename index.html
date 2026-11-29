@@ -318,6 +318,8 @@ footer { font-size: 13px; color: var(--muted); max-width: 90ch; }
 .wzbar { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
 .wzbar .on { color: var(--accent); font-weight: 600; }
 .wzbar .done { color: var(--good); }
+.wzbar button.done { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; color: var(--good); min-height: 0; }
+.wznav { justify-content: space-between; } .wznav .btn.primary { margin-left: auto; }
 .setup h2 { margin-top: 4px; }
 .setup .hint { margin: 0; }
 .wznav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
@@ -2085,37 +2087,38 @@ function chooser(id, inSetup) {
 function renderSetup() {
   const el = $('setup'); if (!el) return;
   document.body.classList.toggle('wz-open', !!WZ.open);
-  if (!WZ.open) { el.className = 'card setup closed'; el.innerHTML = `<span>${setupDone ? 'Guided set-up done.' : 'New here?'}</span> <button class="btn small" data-wz="open">${setupDone ? 'Run guided set-up again' : 'Start guided set-up'}</button>`; return; }
+  if (!WZ.open) { el.className = 'card setup closed'; el.innerHTML = `<span>${setupDone ? 'Guided set-up done.' : 'New here?'}</span> <button class="btn small" data-wz="open">${setupDone ? 'Review my set-up' : 'Start guided set-up'}</button> <button class="linkbtn" data-wz="restart">Start again</button>${WZ.undo ? ' <button class="linkbtn" data-wz="undo">Undo start again</button>' : ''}`; return; }
   el.className = 'card setup';
-  const st = WZ.step, bar = `<div class="wzbar">${['Year','Fields','Role','Rate','Done'].map((x, i) => `<span class="${i + 1 === st ? 'on' : i + 1 < st ? 'done' : ''}">${i + 1}. ${x}</span>`).join('')}</div>`;
+  const st = WZ.step, bar = `<div class="wzbar">${['Year','Fields','Role','Rate','Done'].map((x, i) => (i + 1 < st ? `<button class="done" data-wzgo="${i + 1}" aria-label="Go back to step ${i + 1}: ${x}">${i + 1}. ${x}</button>` : `<span class="${i + 1 === st ? 'on' : ''}"${i + 1 === st ? ' aria-current="step"' : ''}>${i + 1}. ${x}</span>`)).join('')}</div>`;
   let body = '';
   if (st === 2) body = `<h2>Which practice fields are you working towards?</h2><p class="hint">Pick one or more. Professional resources apply whatever you choose. General Practice is a learning pathway for whole-of-project work across fields; pick your home field too.</p><div class="providers">${FIELDS.map(f => `<button class="chip" data-field="${esc(f)}" aria-pressed="${FSEL.has(f)}">${esc(fname(f))}</button>`).join('')}</div>
     ${FSEL.has('Structural') ? sectorChips() : ''}${FSEL.has('General Practice') ? gpBox() : ''}
-    <div class="wznav"><button class="btn" data-wz="back">Back</button><button class="btn primary" data-wz="next">${FSEL.size ? 'Next' : 'Skip for now'}</button></div>`;
+    <div class="wznav"><button class="btn" data-wz="back">← Back</button><button class="btn primary" data-wz="next">${FSEL.size ? 'Next' : 'Skip for now'}</button></div>`;
   else if (st === 3) body = `<h2>What kind of work do you do, or want to move into?</h2><p class="hint">Pick any that apply. Options that suit your role are shown first.</p><div class="providers">${ROLES.map(r => `<button class="chip" data-role="${r[0]}" aria-pressed="${RSEL.has(r[0])}">${esc(r[1])}</button>`).join('')}</div>
-    <div class="wznav"><button class="btn" data-wz="back">Back</button><button class="btn primary" data-wz="next">${RSEL.size ? 'Next' : 'Skip'}</button></div>`;
+    <div class="wznav"><button class="btn" data-wz="back">← Back</button><button class="btn primary" data-wz="next">${RSEL.size ? 'Next' : 'Skip'}</button></div>`;
   else if (st === 1) body = `<h2>Which year after graduating are you in?</h2><p class="hint">Count from when you graduated. You can change this later. More than six years in, or already chartered? Use the options underneath.</p><div class="yearpick">${[1,2,3,4,5,6].map(y => `<button data-wzyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b><span>${esc(ST.find(s => s.id === stageOfYear(y)).name)}</span></button>`).join('')}</div>
     <h3 style="margin:14px 0 6px">Experienced engineers</h3>
     <div class="yearpick"><button data-wzexp="exp" aria-pressed="${plan.exp === 'exp'}"><b>Experienced</b><span>Six or more years, working towards CPEng</span></button><button data-wzexp="cpeng" aria-pressed="${plan.exp === 'cpeng'}"><b>Already chartered</b><span>Keeping my competence current</span></button></div>
-    <p class="hint" style="margin:6px 0 0">Both use the Year 6 expectations: working on your own across all 12 elements.</p>`;
+    <p class="hint" style="margin:6px 0 0">Both use the Year 6 expectations: working on your own across all 12 elements.</p>
+    ${WZ.seen ? `<div class="wznav"><button class="btn primary" data-wz="next">Next: keep ${plan.exp ? 'Year 6+ (' + EXPN[plan.exp] + ')' : 'Year ' + plan.year} →</button></div>` : ''}`;
   else if (st === 4) {
     const G = RG[WZ.q], y = plan.year, nG = G.ids.filter(id => rating(id, y)).length;
     body = `<p class="hint" style="margin:0">Step ${WZ.q + 1} of ${RG.length} · Year ${y} · ${EL.filter(e => rating(e.id, y)).length} of 12 rated</p><div class="qbar"><i style="width:${(WZ.q / RG.length) * 100}%"></i></div>
       <h2>${esc(G.name)}</h2><p class="hint" style="margin:2px 0 6px">${esc(G.hint)} Pick the one that sounds most like you now. Skip any you’re unsure of.</p>
       ${G.ids.map(id => rateBlock(EL.find(e => e.id === id), y)).join('')}
-      <div class="wznav"><button class="btn" data-wz="qback">Back</button><button class="btn primary" data-wz="qskip">${WZ.q < RG.length - 1 ? `Next: ${esc(RG[WZ.q + 1].name)}` : 'See my gaps'}</button></div>
+      <div class="wznav"><button class="btn" data-wz="qback">← Back</button><button class="btn primary" data-wz="qskip">${WZ.q < RG.length - 1 ? `Next: ${esc(RG[WZ.q + 1].name)}` : 'See my gaps'}</button></div>
       <p class="hint" style="margin:6px 0 0">${nG} of ${G.ids.length} rated in this step.</p>`;
   } else {
     const y = plan.year, g = EL.filter(e => gapAt(e, y) > 0).sort((a, b) => gapAt(b, y) - gapAt(a, y));
     const nr = EL.filter(e => rating(e.id, y)).length, inc = nr < 12;
     const incMsg = inc ? `<p class="${nr ? 'hint' : 'nudge'}" style="margin:4px 0 8px">You have rated ${nr} of 12 elements.${nr ? ' Gaps below are only for the elements you rated.' : ' Rate them to find your development priorities.'}</p>` : '';
-    if (!nr) { body = `<h2>Your self-assessment isn’t finished</h2>${incMsg}<div class="wznav"><button class="btn primary" data-wz="qrestart">Continue rating</button><button class="btn" data-wz="finish">Build a plan without rating</button></div>`; }
+    if (!nr) { body = `<h2>Your self-assessment isn’t finished</h2>${incMsg}<div class="wznav"><button class="btn" data-wz="back">← Back</button><button class="btn primary" data-wz="qrestart">Continue rating</button><button class="btn" data-wz="finish">Build a plan without rating</button></div>`; }
     else body = `<h2>${g.length ? `You have ${g.length} gap${g.length > 1 ? 's' : ''} for Year ${y}` : inc ? `No gaps among the ${nr} elements you rated` : `No gaps found for Year ${y}`}</h2>${incMsg}
       ${g.length ? `<ul class="tight">${g.map(e => `<li><b>(${e.id}) ${esc(e.name)}</b>: ${PLAIN[rating(e.id, y).l].toLowerCase()}; by the end of Year ${y} aim for “${PLAIN[target(e, y)].toLowerCase()}”</li>`).join('')}</ul>
       <p class="hint">Most people make progress on 3–4 elements a year. We’ll start your plan with the ${Math.min(4, g.length)} biggest gaps; you can change this.</p>` : (inc ? '<p class="hint">Rate the rest to check for other gaps, or pick an element to stretch in your plan.</p>' : '<p class="hint">Good place to be. Pick an element to stretch in your plan.</p>')}
-      <div class="wznav"><button class="btn" data-wz="back">Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>${gpOn() ? '<p class="hint" style="margin:8px 0 0">General Practice: rate your technical topics in My needs, then pick two or three in your plan.</p>' : ''}`;
+      <div class="wznav"><button class="btn" data-wz="back">← Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>${gpOn() ? '<p class="hint" style="margin:8px 0 0">General Practice: rate your technical topics in My needs, then pick two or three in your plan.</p>' : ''}`;
   }
-  el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><span class="wzlinks"><button class="linkbtn" data-wz="library">Just browse the resource library</button><button class="linkbtn" data-wz="close">Close</button></span></div>${bar}${body}`;
+  el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><span class="wzlinks"><button class="linkbtn" data-wz="library">Just browse the resource library</button><button class="linkbtn" data-wz="restart">Start again</button><button class="linkbtn" data-wz="close">Close</button></span></div>${WZ.undo ? '<p class="nudge" style="margin:6px 0">Started again. <button class="linkbtn" data-wz="undo">Undo and restore my previous answers</button></p>' : ''}${bar}${body}`;
 }
 
 const STG = [['planned','Planned'],['learned','Learned'],['applied','Applied'],['evidenced','Evidence recorded'],['reviewed','Reviewed']];
@@ -2491,15 +2494,28 @@ function setRating(id, l) {
 }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-wz],[data-wzyear],[data-wzexp],[data-gpr],[data-gpprio],[data-pstage],[data-ratepick],[data-ratebtn],[data-gpt],[data-evadd],[data-evdel]'); if (!b) return;
+  const b = e.target.closest('[data-wz],[data-wzgo],[data-wzyear],[data-wzexp],[data-gpr],[data-gpprio],[data-pstage],[data-ratepick],[data-ratebtn],[data-gpt],[data-evadd],[data-evdel]'); if (!b) return;
   const d = b.dataset;
   if (d.wz !== undefined) {
     const w = d.wz;
-    if (w === 'open') { WZ.open = true; WZ.step = 1; WZ.q = 0; bump('setupstart'); }
+    if (!['undo','restart','close'].includes(w)) WZ.undo = false;
+    if (w === 'open') { WZ.open = true; WZ.step = 1; WZ.q = 0; WZ.seen = setupDone; bump('setupstart'); }
     else if (w === 'rate') { e.preventDefault(); WZ.open = true; WZ.step = 4; WZ.q = 0; renderSetup(); window.scrollTo(0, 0); return; }
     else if (w === 'library') { WZ.open = false; renderSetup(); showView('library'); window.scrollTo(0, 0); bump('libonly'); return; }
     else if (w === 'close') { WZ.open = false; }
-    else if (w === 'next') WZ.step++;
+    else if (w === 'next') { WZ.step++; WZ.seen = true; }
+    else if (w === 'restart') {
+      if (!confirm('Start again? This clears your year, practice fields, role and this year’s ratings and plan. Your evidence log and other years are kept, and you can undo straight afterwards.')) return;
+      try { localStorage.setItem('cpeng-plan-backup', JSON.stringify({ plan, fields:[...FSEL], roles:[...RSEL], sectors:[...SSEL], done:state.done })); } catch (_) {}
+      const y = plan.year; delete plan.ry[y]; delete plan.yp[y]; if (plan.gy) delete plan.gy[y]; delete plan.exp; plan.year = 1;
+      FSEL = new Set(); RSEL = new Set(); SSEL = new Set(); saveFields(); saveRoles(); saveSectors(); savePlan();
+      WZ.open = true; WZ.step = 1; WZ.q = 0; WZ.seen = false; WZ.undo = true; render(); renderPlan(); renderSetup(); window.scrollTo(0, 0); return;
+    }
+    else if (w === 'undo') {
+      try { const bk = JSON.parse(localStorage.getItem('cpeng-plan-backup') || 'null'); if (bk) { Object.keys(plan).forEach(k => delete plan[k]); Object.assign(plan, bk.plan); planDefaults();
+        FSEL = new Set(bk.fields || []); RSEL = new Set(bk.roles || []); SSEL = new Set(bk.sectors || []); savePlan(); saveFields(); saveRoles(); saveSectors(); } } catch (_) {}
+      WZ.undo = false; WZ.step = 1; WZ.seen = true; render(); renderPlan(); renderSetup(); return;
+    }
     else if (w === 'back') WZ.step = Math.max(1, WZ.step === 5 ? 4 : WZ.step - 1), WZ.q = WZ.step === 4 ? RG.length - 1 : WZ.q;
     else if (w === 'qback') { if (WZ.q > 0) WZ.q--; else WZ.step = 3; }
     else if (w === 'qskip') { WZ.q++; if (WZ.q >= RG.length) WZ.step = 5; }
@@ -2512,8 +2528,9 @@ document.addEventListener('click', e => {
     }
     renderSetup(); if (w === 'close') showView(VIEW); else if (w !== 'rate' && w !== 'open') $('setup').scrollIntoView({block:'start'}); return;
   }
-  if (d.wzexp) { plan.exp = d.wzexp; plan.year = 6; savePlan(); WZ.step = 2; WZ.q = 0; renderSetup(); renderPlan(); return; }
-  if (d.wzyear) { plan.year = Number(d.wzyear); delete plan.exp; savePlan(); WZ.step = 2; WZ.q = 0; renderSetup(); renderPlan(); return; }
+  if (d.wzgo) { WZ.step = Number(d.wzgo); WZ.q = 0; WZ.undo = false; renderSetup(); $('setup').scrollIntoView({ block:'start' }); return; }
+  if (d.wzexp) { plan.exp = d.wzexp; plan.year = 6; savePlan(); WZ.step = 2; WZ.seen = true; WZ.q = 0; renderSetup(); renderPlan(); return; }
+  if (d.wzyear) { plan.year = Number(d.wzyear); delete plan.exp; savePlan(); WZ.step = 2; WZ.seen = true; WZ.q = 0; renderSetup(); renderPlan(); return; }
   if (d.ratepick !== undefined) {
     const [id, l] = d.ratepick.split(':'); setRating(id, l);
     if (WZ.open && WZ.step === 4 && b.closest('#setup')) {
