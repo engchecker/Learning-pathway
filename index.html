@@ -167,6 +167,12 @@ details.catch summary { cursor: pointer; color: var(--accent); }
 .fields .warn { margin: 10px 0 0; }
 .libbar { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin: 8px 0 4px; }
 .libctx { font-size: 14px; color: var(--muted); }
+.libtopic { flex: 1 1 220px; min-width: 0; width: 100%; max-width: 100%; }
+.liball { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.libdl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.libdl .linkbtn { font-size: 13px; }
+.libgrid .res.pickable { position: relative; padding-left: 30px; }
+.libgrid .res .libpick { position: absolute; left: 0; top: 12px; width: 20px; height: 20px; margin: 0; }
 .libctx button { font: 13px var(--body); border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 0 4px; }
 .libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px 24px; list-style: none; padding: 0; margin: 12px 0 0; }
 .libgrid .res { border-top: 1px solid var(--line); padding-top: 10px; }
@@ -468,7 +474,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
   <section class="card" id="library">
     <h2>Resource library</h2>
-    <p class="hint" style="margin:4px 0 0">Follows your selection on the map and your practice fields. Each resource is suggested once, in the pathway year shown. <b>Members</b> marks resources that need a professional body membership. Prices are as published in November 2026 (NZD unless stated); Coursera and edX audit access varies by course.</p>
+    <p class="hint" style="margin:4px 0 0">Search or browse by topic, tick the links you want, and download them as a list. Without ticks, the download includes everything shown. Follows your selection on the map and your practice fields unless you include all fields. Each resource is suggested once, in the pathway year shown. <b>Members</b> marks resources that need a professional body membership. Prices are as published in November 2026 (NZD unless stated); Coursera and edX audit access varies by course.</p>
     <div class="libbar">
       <div class="seg" role="group" aria-label="Source">
         <button data-grp="all">All</button><button data-grp="enz">Engineering NZ</button><button data-grp="eng">Other engineering bodies</button><button data-grp="gov">Government</button><button data-grp="uni">Universities</button><button data-grp="res">Research</button><button data-grp="prof">Other professions</button>
@@ -480,7 +486,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
         <button data-scope="all">All types</button><button data-scope="prof">Professional</button><button data-scope="cross">Cross-field technical</button><button data-scope="field">Field-specific</button><button data-scope="mem">Member resources</button>
       </div>
       <input type="search" id="libq" class="libsearch" placeholder="Search title, provider or topic" aria-label="Search resources">
+      <select id="libtopic" class="libsearch libtopic" aria-label="Browse by topic"></select>
+      <label class="liball"><input type="checkbox" id="liball"> Include all practice fields</label>
       <div class="libctx" id="libctx"></div>
+    </div>
+    <div class="libdl" id="libdl" role="group" aria-label="Download a list of links">
+      <span id="libsel-msg" class="hint"></span>
+      <button class="btn small" data-libdl="html">Download links (web page)</button>
+      <button class="btn small" data-libdl="csv">Download spreadsheet (CSV)</button>
+      <button class="btn small" data-libdl="copy">Copy links</button>
+      <button class="linkbtn" data-libsel="all">Tick all shown</button>
+      <button class="linkbtn" data-libsel="none">Clear ticks</button>
+      <span id="libdl-msg" class="hint" role="status"></span>
     </div>
     <ul class="libgrid" id="libgrid"></ul>
   </section>
@@ -1253,7 +1270,7 @@ function yearOf(r) {
   if (S === 2) return s1 >= 2 ? 3 : 2;        // management, design, judgement elements start in year 2–3
   return r.st.includes(4) ? 5 : 4;            // items that also serve assessment preparation sit in year 5
 }
-RES.forEach(r => { r.y = yearOf(r); });
+RES.forEach((r, i) => { r.y = yearOf(r); r.i = i; });
 // Foundation items worth repeating later in the pathway as a refresher.
 const RF = {
   'Code of Ethical Conduct':5, 'Practice Note 8: Being ethical':4, 'Health and Safety at Work Act: introduction for engineers':4,
@@ -1364,7 +1381,8 @@ const FGRP = {
   'General Practice':'Engineering General Practitioners (EGP), NZ Geotechnical Society, SESOC, Water New Zealand'
 };
 
-const state = { libn:12, q:'', el:null, stage:null, prov:null, done:{}, grp:'all', kind:'all', scope:'all', xt:null };
+const state = { libn:12, q:'', el:null, stage:null, prov:null, done:{}, grp:'all', kind:'all', scope:'all', xt:null, topic:'', allf:false, list:[] };
+const LIBSEL = new Set();
 let FSEL = new Set();
 try { FSEL = new Set((JSON.parse(localStorage.getItem('cpeng-fields') || '[]') || []).filter(f => FIELDS.includes(f))); } catch (_) { FSEL = new Set(); }
 function saveFields() { try { localStorage.setItem('cpeng-fields', JSON.stringify([...FSEL])); } catch (_) {} }
@@ -1491,7 +1509,7 @@ function ctxRes() {
   return list;
 }
 function resFor() {
-  let list = RES.filter(fieldOk);
+  let list = state.allf ? RES.slice() : RES.filter(fieldOk);
   if (state.el) list = list.filter(r => r.els.includes(state.el));
   else if (state.stage) list = list.filter(r => stageOfYear(r.y) === state.stage || (r.rf && stageOfYear(r.rf) === state.stage));
   return list;
@@ -1508,6 +1526,7 @@ function detailRes(list) {
     <div><dt>From other providers (${oth.length})</dt><dd>${oth.length ? `<ul class="reslist">${sortRes(oth).map(resItem).join('')}</ul>` : 'None found.'}</dd></div>`;
 }
 function renderLibrary() {
+  if (!$('libtopic').options.length) libTopics();
   document.querySelectorAll('[data-grp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.grp === state.grp));
   document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === state.kind));
   let list = resFor();
@@ -1520,16 +1539,78 @@ function renderLibrary() {
   else if (state.scope === 'field') list = list.filter(r => r.f && !isCross(r));
   else if (state.scope === 'mem') list = list.filter(r => r.a === 'members');
   if (state.xt) list = list.filter(r => r.x === state.xt && isCross(r));
-  if (state.q) { const ws = state.q.toLowerCase().split(/\s+/).filter(Boolean); list = list.filter(r => { const txt = [r.t, r.by, r.w, r.x || '', (r.f || []).join(' '), r.d || ''].join(' ').toLowerCase(); return ws.every(w => txt.includes(w)); }); }
-  const hidden = ctxRes().filter(r => !fieldOk(r)).length;
+  if (state.topic) { const [k, v] = [state.topic.slice(0, 2), state.topic.slice(3)];
+    if (k === 'el') list = list.filter(r => r.els.includes(v));
+    else if (k === 'gp') list = list.filter(r => r.gm === v);
+    else if (k === 'xf') list = list.filter(r => r.x === v);
+    else if (k === 'fd') list = list.filter(r => r.f && r.f.includes(v)); }
+  if (state.q) { const ws = state.q.toLowerCase().split(/\s+/).filter(Boolean); list = list.filter(r => { const txt = [r.t, r.by, r.w, r.x || '', (r.f || []).join(' '), r.d || '', r.cv || '', r.gm ? GPM[r.gm] : ''].join(' ').toLowerCase(); return ws.every(w => txt.includes(w)); }); }
+  const hidden = state.allf ? 0 : ctxRes().filter(r => !fieldOk(r)).length;
   let ctx = 'All stages and elements';
   if (state.el) ctx = `Element (${state.el}) ${esc(EL.find(x => x.id === state.el).name)}`;
   else if (state.stage) ctx = `Stage: ${esc(ST.find(x => x.id === state.stage).name)}`;
   const sel = state.el || state.stage;
-  const fx = FSEL.size ? `${FSEL.size} practice field${FSEL.size > 1 ? 's' : ''}` : 'no practice field chosen';
+  const fx = state.allf ? 'all practice fields' : FSEL.size ? `${FSEL.size} practice field${FSEL.size > 1 ? 's' : ''}` : 'no practice field chosen';
   $('libctx').innerHTML = `Showing <b>${list.length}</b> for ${ctx}, ${fx}${hidden ? ` · ${hidden} technical items for other fields hidden` : ''}${state.xt ? ` · topic: ${esc(state.xt)} <button data-xt="">Clear topic</button>` : ''}${sel ? ' <button data-clear="1">Show all</button>' : ''}`;
   const all = sortRes(list), cap = MOB.matches ? state.libn : all.length;
-  $('libgrid').innerHTML = (all.slice(0, cap).map(resItem).join('') || '<li class="hint">No resources in this group for the current selection.</li>') + (all.length > cap ? `<li><button class="btn" data-more="1" style="width:100%">Show more (${all.length - cap} left)</button></li>` : '');
+  state.list = all; renderLibSel();
+  $('libgrid').innerHTML = (all.slice(0, cap).map(r => resItem(r).replace('<li class="res">', `<li class="res pickable"><input type="checkbox" class="libpick" data-libpick="${r.i}" aria-label="Add to download list" ${LIBSEL.has(r.i) ? 'checked' : ''}>`)).join('') || '<li class="hint">No resources in this group for the current selection.</li>') + (all.length > cap ? `<li><button class="btn" data-more="1" style="width:100%">Show more (${all.length - cap} left)</button></li>` : '');
+}
+
+function libTopics() {
+  const xs = [...new Set(RES.filter(isCross).map(r => r.x))].sort();
+  const fds = [...new Set(RES.flatMap(r => r.f || []))].sort();
+  const gps = Object.entries(GPM).sort((a, b) => a[1].localeCompare(b[1]));
+  const o = (v, t) => `<option value="${esc(v)}" ${state.topic === v ? 'selected' : ''}>${esc(t)}</option>`;
+  $('libtopic').innerHTML = o('', 'Browse by topic…') +
+    `<optgroup label="Competence elements">${EL.map(e => o('el:' + e.id, `(${e.id}) ${e.name}`)).join('')}</optgroup>` +
+    `<optgroup label="Cross-field technical topics">${xs.map(x => o('xf:' + x, x)).join('')}</optgroup>` +
+    `<optgroup label="General Practice topics">${gps.map(([k, v]) => o('gp:' + k, v)).join('')}</optgroup>` +
+    `<optgroup label="Practice fields">${fds.map(f => o('fd:' + f, f)).join('')}</optgroup>`;
+}
+function libChosen() { return LIBSEL.size ? RES.filter(r => LIBSEL.has(r.i)) : state.list; }
+function renderLibSel() {
+  let extra = '';
+  if (!state.allf && (state.q || state.topic)) {
+    const keep = state.allf; state.allf = true; const save = state.list;
+    const n = libCount(); state.allf = keep; state.list = save;
+    if (n > state.list.length) extra = ` · ${n - state.list.length} more in other fields: tick “Include all practice fields”`;
+  }
+  $('libsel-msg').textContent = (LIBSEL.size ? `${LIBSEL.size} ticked` : `${state.list.length} shown; tick to choose`) + extra;
+}
+function libCount() {
+  let list = resFor();
+  if (state.grp !== 'all') list = list.filter(r => r.g === state.grp);
+  if (state.kind === 'learn') list = list.filter(r => r.k); else if (state.kind === 'guide') list = list.filter(r => !r.k);
+  if (state.topic) { const k = state.topic.slice(0, 2), v = state.topic.slice(3);
+    list = list.filter(r => k === 'el' ? r.els.includes(v) : k === 'gp' ? r.gm === v : k === 'xf' ? r.x === v : (r.f && r.f.includes(v))); }
+  if (state.q) { const ws = state.q.toLowerCase().split(/\s+/).filter(Boolean); list = list.filter(r => { const txt = [r.t, r.by, r.w, r.x || '', (r.f || []).join(' '), r.d || '', r.cv || '', r.gm ? GPM[r.gm] : ''].join(' ').toLowerCase(); return ws.every(w => txt.includes(w)); }); }
+  return list.length;
+}
+function libTitle() {
+  const bits = [];
+  if (state.q) bits.push(`“${state.q}”`);
+  if (state.topic) { const opt = $('libtopic').selectedOptions[0]; if (opt) bits.push(opt.textContent); }
+  return bits.join(' · ') || 'Selected resources';
+}
+function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function libCSV(list) {
+  const head = ['Title','Provider','Link','Access','Price or note','Format','Suggested year','Competence elements','Fields','Topic','Why it helps','Caution'];
+  const rows = list.map(r => [r.t, r.by, r.u, ACC[r.a], r.p || '', r.k ? KIND[r.k] : 'Guidance or tool', 'Year ' + r.y, r.els.split('').map(x => `(${x})`).join(' '), (r.f || ['All fields']).join('; '), r.gm ? GPM[r.gm] : (r.x || ''), r.w, r.cv || '']);
+  return '﻿' + [head, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+}
+function libHTML(list) {
+  const d = new Date().toLocaleDateString('en-NZ', { day:'numeric', month:'long', year:'numeric' });
+  return `<!DOCTYPE html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(libTitle())}: learning resources</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#222}li{margin:0 0 14px}small{color:#555}a{color:#0b5cad}</style></head><body>
+<h1>${esc(libTitle())}</h1><p><small>${list.length} resources from the Engineering Learning Pathway, ${d}. Check access and prices with each provider.</small></p><ol>
+${list.map(r => `<li><a href="${esc(r.u)}">${esc(r.t)}</a><br><small>${esc(r.by)} · ${esc(ACC[r.a])}${r.p ? ' · ' + esc(r.p) : ''} · ${r.k ? KIND[r.k] : 'Guidance or tool'}</small><br>${esc(r.w)}${r.cv ? `<br><small>Note: ${esc(r.cv)}</small>` : ''}</li>`).join('\n')}
+</ol><p><small>Source: https://engchecker.github.io/Learning-pathway/</small></p></body></html>`;
+}
+function libText(list) { return `${libTitle()}\n\n` + list.map(r => `- ${r.t} (${r.by}): ${r.u}`).join('\n'); }
+function libFile(ext) {
+  const slug = (state.q || (state.topic && $('libtopic').selectedOptions[0] ? $('libtopic').selectedOptions[0].textContent : '') || 'resources').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'resources';
+  return `learning-pathway-${slug}.${ext}`;
 }
 
 function renderProviders() {
@@ -1570,6 +1651,8 @@ document.addEventListener('click', e => {
   if (t.dataset.grp) { state.grp = t.dataset.grp; renderLibrary(); return; }
   if (t.dataset.kind) { state.kind = t.dataset.kind; renderLibrary(); return; }
   if (t.dataset.more) { state.libn += 20; renderLibrary(); return; }
+  if (t.dataset.libsel) { if (t.dataset.libsel === 'all') state.list.forEach(r => LIBSEL.add(r.i)); else LIBSEL.clear(); renderLibrary(); return; }
+  if (t.dataset.libdl) { libDownload(t.dataset.libdl); return; }
   if (t.dataset.scope) { state.scope = t.dataset.scope; renderLibrary(); return; }
   if (t.dataset.xt !== undefined) { state.xt = t.dataset.xt || null; if (state.xt) { state.scope = 'all'; $('library').scrollIntoView({behavior:'smooth'}); } renderLibrary(); renderFields(); return; }
   if (t.dataset.goyear) { plan.year = Number(t.dataset.goyear); savePlan(); renderPlan(); return; }
@@ -2103,6 +2186,18 @@ $('plan').addEventListener('click', async e => {
   }
 });
 $('libq').addEventListener('input', e => { state.q = e.target.value.trim(); state.libn = 12; renderLibrary(); });
+$('libtopic').addEventListener('change', e => { state.topic = e.target.value; state.libn = 12; renderLibrary(); });
+$('liball').addEventListener('change', e => { state.allf = e.target.checked; state.libn = 12; renderLibrary(); });
+$('libgrid').addEventListener('change', e => { const c = e.target.closest('[data-libpick]'); if (!c) return; const i = Number(c.dataset.libpick); c.checked ? LIBSEL.add(i) : LIBSEL.delete(i); renderLibSel(); });
+async function libDownload(kind) {
+  const list = libChosen(), msg = $('libdl-msg');
+  if (!list.length) { msg.textContent = 'Nothing to download: search, choose a topic or tick some resources first.'; return; }
+  if (kind === 'copy') { try { await navigator.clipboard.writeText(libText(list)); msg.textContent = `${list.length} links copied.`; } catch (_) { msg.textContent = 'Copy is blocked here; use a download instead.'; } return; }
+  const isCsv = kind === 'csv', data = isCsv ? libCSV(list) : libHTML(list);
+  const r = await offerFile(libFile(isCsv ? 'csv' : 'html'), new Blob([data], { type: isCsv ? 'text/csv' : 'text/html' }));
+  msg.textContent = r === 'saved' || r === 'saved-alt' ? `${list.length} resources saved${isCsv ? ' as a spreadsheet' : '; open the file to click the links'}.` : (SAVEMSG[r] || 'Saving isn’t available here; use Copy links instead.');
+  bump && bump('libdl');
+}
 
 render();
 renderPlan();
