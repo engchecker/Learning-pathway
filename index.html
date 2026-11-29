@@ -285,6 +285,8 @@ details.catch summary { cursor: pointer; color: var(--accent); }
 .tabs button[aria-current="page"] b { background: var(--surface); }
 .tabs .progress { margin-left: auto; font-size: 13px; color: var(--muted); }
 body.wz-open .tabs, body.wz-open .topsearch { display: none !important; }
+.wzlinks { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.wzhead { flex-wrap: wrap; row-gap: 4px; } .wzhead h3 { white-space: nowrap; }
 .profline { margin: 4px 0 8px; font-size: 14px; }
 .viewnext { display: flex; justify-content: flex-end; margin-top: 14px; }
 body[data-view="profile"] [data-v]:not([data-v~="profile"]), body[data-view="needs"] [data-v]:not([data-v~="needs"]), body[data-view="plan"] [data-v]:not([data-v~="plan"]), body[data-view="library"] [data-v]:not([data-v~="library"]), body.wz-open [data-v] { display: none !important; }
@@ -2035,7 +2037,7 @@ function renderSetup() {
       <p class="hint">Most people make progress on 3–4 elements a year. We’ll start your plan with the ${Math.min(4, g.length)} biggest gaps; you can change this.</p>` : (inc ? '<p class="hint">Rate the rest to check for other gaps, or pick an element to stretch in your plan.</p>' : '<p class="hint">Good place to be. Pick an element to stretch in your plan.</p>')}
       <div class="wznav"><button class="btn" data-wz="back">Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>${gpOn() ? '<p class="hint" style="margin:8px 0 0">General Practice: rate your technical topics in My needs, then pick two or three in your plan.</p>' : ''}`;
   }
-  el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><button class="linkbtn" data-wz="close">Close</button></div>${bar}${body}`;
+  el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><span class="wzlinks"><button class="linkbtn" data-wz="library">Just browse the resource library</button><button class="linkbtn" data-wz="close">Close</button></span></div>${bar}${body}`;
 }
 
 const STG = [['planned','Planned'],['learned','Learned'],['applied','Applied'],['evidenced','Evidence recorded'],['reviewed','Reviewed']];
@@ -2418,6 +2420,7 @@ document.addEventListener('click', e => {
     const w = d.wz;
     if (w === 'open') { WZ.open = true; WZ.step = 1; WZ.q = 0; bump('setupstart'); }
     else if (w === 'rate') { e.preventDefault(); WZ.open = true; WZ.step = 4; WZ.q = 0; renderSetup(); window.scrollTo(0, 0); return; }
+    else if (w === 'library') { WZ.open = false; renderSetup(); showView('library'); window.scrollTo(0, 0); bump('libonly'); return; }
     else if (w === 'close') { WZ.open = false; }
     else if (w === 'next') WZ.step++;
     else if (w === 'back') WZ.step = Math.max(1, WZ.step === 5 ? 4 : WZ.step - 1), WZ.q = WZ.step === 4 ? RG.length - 1 : WZ.q;
