@@ -268,6 +268,9 @@ footer { font-size: 13px; color: var(--muted); max-width: 90ch; }
 @media (hover: hover) { .ratechoose > button:not(.linkbtn):hover { border-color: var(--accent); } }
 .ratechoose > button, .wznav button, .yearpick button, .chip { touch-action: manipulation; }
 body.wz-open .totop { display: none; }
+.savestate { font-size: 13px; color: var(--muted); margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.warnsave { color: #8a1c1c; font-weight: 600; }
+.linkbtn.danger { color: #8a1c1c; }
 .wzsaved { font-size: 13px; color: #0b5d3b; margin: 4px 0 0; }
 .ratechoose > button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .ratechoose > button span { font-size: 13px; color: var(--muted); line-height: 1.4; }
@@ -439,12 +442,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
       <button class="btn" data-act="suggest">Tick elements below target</button>
       <button class="btn primary" data-act="print">Print or save as PDF</button>
       <button class="btn" data-act="copy">Copy plan as text</button>
-      <button class="btn" data-act="save">Save plan file</button>
+      <button class="btn" data-act="save">Save plan file (.json)</button>
       <button class="btn" data-act="open">Open plan file</button>
       <input type="file" id="plan-file" accept=".json,application/json" hidden>
-      <button class="btn" data-act="clear">Clear this year</button>
-      <span class="hint" id="plan-msg" role="status"></span>
+      <span class="hint" id="plan-msg" role="status" aria-live="polite"></span>
     </div>
+    <p class="savestate"><span id="save-state">Saved in this browser only, not across devices.</span> <button class="linkbtn danger" data-act="clear">Clear this year…</button></p>
     <div class="sharegrid">
       <div class="sharebox">
         <h3>Send my plan to my mentor</h3>
@@ -1710,13 +1713,23 @@ if (plan.r || plan.sel) {
   ['r','sel','res','how','other','goal'].forEach(k => delete plan[k]);
 }
 plan.ry = plan.ry || {}; plan.yp = plan.yp || {};
-function savePlan() { try { localStorage.setItem('cpeng-plan', JSON.stringify(plan)); } catch (_) {} }
+let STOREFAIL = false;
+function savePlan() {
+  try { localStorage.setItem('cpeng-plan', JSON.stringify(plan)); STOREFAIL = false; }
+  catch (_) { STOREFAIL = true; }
+  const el = document.getElementById('save-state'); if (!el) return;
+  el.className = STOREFAIL ? 'warnsave' : '';
+  el.innerHTML = STOREFAIL ? 'Your browser is not saving this plan (private mode or storage full). <button class="linkbtn" data-act="save">Download a backup now</button> before you close the page.' : `Saved in this browser at ${new Date().toLocaleTimeString('en-NZ', { hour:'numeric', minute:'2-digit' })}. Not shared across devices: use “Save plan file” as a backup.`;
+}
 function cur(y) { y = y || plan.year; return plan.yp[y] = plan.yp[y] || { goal:'', sel:{}, res:{}, how:{}, other:{} }; }
 // Rating for an element in year y: the latest rating recorded in year y or earlier.
 function rating(id, y) { for (let k = y; k >= 1; k--) { const v = (plan.ry[k] || {})[id]; if (v) return { l: v, from: k }; } return null; }
 const lastRated = () => Math.max(0, ...Object.keys(plan.ry).filter(k => Object.keys(plan.ry[k]).length).map(Number));
 function gapAt(el, y) { const r = rating(el.id, y); return r ? Math.max(0, LVR[target(el, y)] - LVR[r.l]) : null; }
 function openSince(el, y) { let k = y; while (k > 1 && gapAt(el, k - 1) > 0) k--; return k; }
+const EVDRAFT = {};
+document.addEventListener('input', e => { const t = e.target; if (t.id && /^ev[dwcr]-/.test(t.id)) EVDRAFT[t.id] = t.value; });
+function restoreDrafts() { Object.entries(EVDRAFT).forEach(([k, v]) => { const el = document.getElementById(k); if (el && !el.value) el.value = v; }); }
 const visRes = () => RES.filter(r => fieldOk(r) && r.els.length < 12);
 function resFor_el_year(id, y) { return sortRes(visRes().filter(r => r.els.includes(id) && inYear(r, y))); }
 function earlierRes(id, y) { return sortRes(visRes().filter(r => r.els.includes(id) && r.y < y && r.rf !== y)); }
@@ -1746,14 +1759,14 @@ function renderYears() {
     const gaps = EL.filter(el => gapAt(el, y) > 0).length, rated = EL.filter(el => rating(el.id, y)).length;
     const n = visRes().filter(r => inYear(r, y)).length;
     const proj = rated && y > lr;
-    const g = !rated ? '<span class="hint">Not rated</span>' : gaps ? `<span class="g">${gaps} gap${gaps > 1 ? 's' : ''}</span>` : '<span class="ok">On track</span>';
-    return `<button data-goyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b>${g}${proj ? '<span class="proj">if no change</span>' : ''}<span class="hint">${n} new resources</span></button>`;
+    const g = !rated ? '<span class="hint">Not rated</span>' : gaps ? `<span class="g">${gaps} gap${gaps > 1 ? 's' : ''}</span>${rated < 12 ? `<span class="hint">${rated} of 12 rated</span>` : ''}` : rated < 12 ? `<span class="hint">${rated} of 12 rated</span>` : '<span class="ok">On track</span>';
+    return `<button data-goyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b>${g}${proj ? '<span class="proj">if no change</span>' : ''}<span class="hint">${n} suggested</span></button>`;
   }).join('');
   const y = plan.year, lst = EL.filter(el => gapAt(el, y) > 0);
   const unrated = EL.filter(el => !rating(el.id, y)).length;
   if (!lst.length) {
     $('plan-gaps').className = 'gapbox none';
-    $('plan-gaps').innerHTML = unrated === 12 ? 'Rate your current level for each element to see your gaps for this year.' : `No gaps against the Year ${y} targets${unrated ? ` (${unrated} elements not rated)` : ''}.`;
+    $('plan-gaps').innerHTML = unrated === 12 ? 'Rate your current level for each element to see your gaps for this year.' : (unrated ? `No gaps among the ${12 - unrated} elements you have rated. ${unrated} not rated yet.` : `No gaps against the Year ${y} targets.`);
     return;
   }
   $('plan-gaps').className = 'gapbox';
@@ -1797,10 +1810,13 @@ function renderSetup() {
       <div class="wznav"><button class="btn" data-wz="qback">Back</button><button class="btn" data-wz="qskip">Skip this one</button></div>`;
   } else {
     const y = plan.year, g = EL.filter(e => gapAt(e, y) > 0).sort((a, b) => gapAt(b, y) - gapAt(a, y));
-    body = `<h2>${g.length ? `You have ${g.length} gap${g.length > 1 ? 's' : ''} for Year ${y}` : `No gaps found for Year ${y}`}</h2>
+    const nr = EL.filter(e => rating(e.id, y)).length, inc = nr < 12;
+    const incMsg = inc ? `<p class="${nr ? 'hint' : 'nudge'}" style="margin:4px 0 8px">You have rated ${nr} of 12 elements.${nr ? ' Gaps below are only for the elements you rated.' : ' Rate them to find your development priorities.'}</p>` : '';
+    if (!nr) { body = `<h2>Your self-assessment isn’t finished</h2>${incMsg}<div class="wznav"><button class="btn primary" data-wz="qrestart">Continue rating</button><button class="btn" data-wz="finish">Build a plan without rating</button></div>`; }
+    else body = `<h2>${g.length ? `You have ${g.length} gap${g.length > 1 ? 's' : ''} for Year ${y}` : inc ? `No gaps among the ${nr} elements you rated` : `No gaps found for Year ${y}`}</h2>${incMsg}
       ${g.length ? `<ul class="tight">${g.map(e => `<li><b>(${e.id}) ${esc(e.name)}</b>: ${PLAIN[rating(e.id, y).l].toLowerCase()}; by the end of Year ${y} aim for “${PLAIN[target(e, y)].toLowerCase()}”</li>`).join('')}</ul>
-      <p class="hint">Most people make progress on 3–4 elements a year. We’ll start your plan with the ${Math.min(4, g.length)} biggest gaps; you can change this.</p>` : '<p class="hint">Good place to be. Pick an element to stretch in your plan, or rate any you skipped.</p>'}
-      <div class="wznav"><button class="btn" data-wz="back">Back</button><button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>`;
+      <p class="hint">Most people make progress on 3–4 elements a year. We’ll start your plan with the ${Math.min(4, g.length)} biggest gaps; you can change this.</p>` : (inc ? '<p class="hint">Rate the rest to check for other gaps, or pick an element to stretch in your plan.</p>' : '<p class="hint">Good place to be. Pick an element to stretch in your plan.</p>')}
+      <div class="wznav"><button class="btn" data-wz="back">Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>`;
   }
   el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><button class="linkbtn" data-wz="close">Close</button></div>${bar}${body}`;
 }
@@ -1844,7 +1860,8 @@ function rowHTML(el, y, P) {
   return h;
 }
 
-function renderPlan() {
+function renderPlan() { _renderPlan(); restoreDrafts(); }
+function _renderPlan() {
   const y = plan.year, P = cur();
   $('plan-year').innerHTML = [1,2,3,4,5,6].map(k => `<option value="${k}" ${y === k ? 'selected' : ''}>Year ${k} (${ST.find(s => s.id === stageOfYear(k)).name})</option>`).join('');
   $('plan-goal').value = P.goal || '';
@@ -1919,8 +1936,8 @@ const PILOT = { feedbackTo: '', name: 'engineering learning pathway pilot' }; //
 let U = {}; try { U = JSON.parse(localStorage.getItem('cpeng-usage') || '{}') || {}; } catch (_) { U = {}; }
 function bump(k) { U[k] = (U[k] || 0) + 1; U.last = new Date().toISOString(); if (!U.first) U.first = U.last; try { localStorage.setItem('cpeng-usage', JSON.stringify(U)); } catch (_) {} }
 bump('visits');
-plan.mentor = plan.mentor || { name:'', email:'' };
-plan.rem = plan.rem || {};
+function planDefaults() { const o = x => x && typeof x === 'object' && !Array.isArray(x); ['ry','yp','ev','rem'].forEach(k => { if (!o(plan[k])) plan[k] = {}; }); if (!o(plan.mentor)) plan.mentor = { name:'', email:'' }; if (!(plan.year >= 1 && plan.year <= 6)) plan.year = 1; }
+planDefaults();
 const enc = encodeURIComponent;
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || '');
 
@@ -2107,6 +2124,7 @@ document.addEventListener('click', e => {
     else if (w === 'back') WZ.step = Math.max(1, WZ.step === 5 ? 4 : WZ.step - 1), WZ.q = WZ.step === 4 ? 11 : WZ.q;
     else if (w === 'qback') { if (WZ.q > 0) WZ.q--; else WZ.step = 3; }
     else if (w === 'qskip') { WZ.q++; if (WZ.q >= 12) WZ.step = 5; }
+    else if (w === 'qrestart') { const k = EL.findIndex(e => !rating(e.id, plan.year)); WZ.step = 4; WZ.q = k < 0 ? 0 : k; WZ.last = ''; }
     else if (w === 'finish') {
       const y = plan.year, P = cur();
       EL.filter(x => gapAt(x, y) > 0).sort((a, b2) => gapAt(b2, y) - gapAt(a, y)).slice(0, 4).forEach(x => { P.sel[x.id] = true; });
@@ -2132,6 +2150,7 @@ document.addEventListener('click', e => {
   if (d.evadd) {
     const id = d.evadd, what = $('evw-' + id).value.trim();
     if (!what) { $('evw-' + id).focus(); return; }
+    ['evd-','evw-','evc-','evr-'].forEach(k => delete EVDRAFT[k + id]);
     (plan.ev[id] = plan.ev[id] || []).push({ d: $('evd-' + id).value, what, dec: $('evc-' + id).value.trim(), rev: $('evr-' + id).value.trim(), y: plan.year });
     state.done[id] = true; save(); savePlan(); renderPlan(); renderTop(); return;
   }
@@ -2149,12 +2168,20 @@ $('plan').addEventListener('change', e => {
       try {
         const o = JSON.parse(rd.result);
         if (!o || o.app !== 'cpeng-map' || !o.plan) throw new Error('not a plan file');
-        Object.keys(plan).forEach(k => delete plan[k]); Object.assign(plan, { year:1, ry:{}, yp:{}, ev:{} }, o.plan);
+        const q = o.plan, isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+        if (!(q.year >= 1 && q.year <= 6) || !isObj(q.ry || {}) || !isObj(q.yp || {}) || !isObj(q.ev || {})) throw new Error('bad structure');
+        Object.values(q.yp || {}).forEach(v => { if (!isObj(v)) throw new Error('bad year'); });
+        Object.values(q.ev || {}).forEach(v => { if (!Array.isArray(v)) throw new Error('bad evidence'); });
+        const nEv = Object.values(q.ev || {}).reduce((n, v) => n + v.length, 0);
+        if (!confirm(`Open this plan file (saved ${o.saved ? new Date(o.saved).toLocaleDateString('en-NZ') : 'date unknown'}, Year ${q.year}, ${nEv} evidence entries)? It replaces the plan in this browser. You can undo straight afterwards.`)) { t.value = ''; return; }
+        try { localStorage.setItem('cpeng-plan-backup', JSON.stringify({ plan, fields:[...FSEL], roles:[...RSEL], sectors:[...SSEL], done:state.done })); } catch (_) {}
+        Object.keys(plan).forEach(k => delete plan[k]); Object.assign(plan, { year:1, ry:{}, yp:{}, ev:{} }, o.plan); planDefaults();
         FSEL = new Set((o.fields || []).filter(x => FIELDS.includes(x))); RSEL = new Set((o.roles || []).filter(x => ROLEN[x])); SSEL = new Set((o.sectors || []).filter(x => SECN[x])); saveSectors();
         state.done = o.done || {};
-        savePlan(); saveFields(); saveRoles(); save(); setupDone = true; markSetup(); WZ.open = false;
-        render(); renderPlan(); renderSetup(); $('plan-msg').textContent = 'Plan opened.';
-      } catch (_) { $('plan-msg').textContent = 'That file could not be read as a plan file.'; }
+        try { savePlan(); saveFields(); saveRoles(); save(); setupDone = true; markSetup(); WZ.open = false;
+        render(); renderPlan(); renderSetup(); } catch (err) { err.applied = true; throw err; }
+        $('plan-msg').innerHTML = 'Plan opened. <button class="linkbtn" data-act="undoopen">Undo</button>';
+      } catch (err) { if (err && err.applied) { console.error(err); $('plan-msg').textContent = 'The plan opened but the page did not refresh properly. Reload the page.'; } else $('plan-msg').textContent = 'That file isn’t a valid plan file. Nothing was changed.'; }
       t.value = '';
     };
     rd.readAsText(f);
@@ -2207,6 +2234,13 @@ $('plan').addEventListener('click', async e => {
       } catch (_) { msg.textContent = 'Saving isn’t available here; use Copy plan as text instead.'; }
     }
   } else if (act === 'open') { $('plan-file').click(); }
+  else if (act === 'undoopen') {
+    try { const b = JSON.parse(localStorage.getItem('cpeng-plan-backup') || 'null'); if (!b) throw 0;
+      Object.keys(plan).forEach(k => delete plan[k]); Object.assign(plan, b.plan); planDefaults();
+      FSEL = new Set(b.fields || []); RSEL = new Set(b.roles || []); SSEL = new Set(b.sectors || []); state.done = b.done || {};
+      savePlan(); saveFields(); saveRoles(); saveSectors(); save(); render(); renderPlan(); renderSetup(); msg.textContent = 'Your previous plan is back.';
+    } catch (_) { msg.textContent = 'No previous plan to restore.'; }
+  }
   else if (act === 'clear') {
     if (!confirm(`Clear your Year ${plan.year} ratings and plan? Other years and your evidence log are kept. This cannot be undone.`)) return;
     delete plan.ry[plan.year]; delete plan.yp[plan.year]; savePlan(); renderPlan(); msg.textContent = `Year ${plan.year} cleared.`;
