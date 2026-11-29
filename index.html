@@ -247,6 +247,20 @@ details.catch summary { cursor: pointer; color: var(--accent); }
   #plan-body, #plan-years, #plan-gaps, #plan .plan-table, #plan .plan-actions, #plan .plan-head, #plan .warn, #plan > .hint { display: none !important; }
   .summary { border: 0; }
 }
+.gprate { border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; padding: 8px 12px; }
+.gprate summary { cursor: pointer; font-weight: 600; } .gprate summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.gprow { display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: 6px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.gprate .gprow:first-of-type { margin-top: 8px; }
+.gpseg { display: flex; flex-wrap: wrap; gap: 4px; }
+.gpseg button, .stagebar button { font: 12.5px var(--body); border: 1px solid var(--line); background: var(--surface); color: inherit; border-radius: 6px; padding: 5px 8px; min-height: 36px; cursor: pointer; touch-action: manipulation; }
+.gpseg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.stagebar { display: flex; flex-wrap: wrap; gap: 4px; }
+.stagebar button.done { background: var(--good-soft); border-color: var(--good); }
+.stagebar button[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--surface); font-weight: 600; }
+.prio { font-size: 11px; font-weight: 600; color: var(--thin); margin-left: 4px; } .gpchips button[aria-pressed="true"] .prio, .gpchips button[aria-pressed="true"] .gprl { color: var(--surface); }
+.gprl { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.stg { font-size: 12.5px; color: var(--good); font-weight: 600; }
+@media (max-width: 640px) { .gprow { grid-template-columns: 1fr; } .gpseg, .stagebar { display: grid; grid-template-columns: repeat(3, 1fr); } .gpseg button, .stagebar button { min-height: 44px; } }
 .gptopics { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 16px; }
 .gptopics h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .gpchips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -465,8 +479,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     <h2>My development needs</h2>
     <p class="hint" style="margin:4px 0 10px">Rate yourself against the 12 elements for your pathway year. Gaps against that year’s expectations are listed here and carried into your plan.</p>
     <div class="btnrow"><button class="btn primary" data-wz="rate">Rate myself</button></div>
+    <p class="hint" id="exp-note" style="margin:0 0 6px"></p>
     <div class="yearstrip" id="plan-years" role="group" aria-label="Pathway years"></div>
     <div id="plan-gaps"></div>
+    <div id="gp-needs"></div>
     <div class="viewnext"><button class="btn primary" data-view="plan">Next: build my plan</button></div>
   </section>
 
@@ -1781,7 +1797,7 @@ function savePlan() {
   el.className = STOREFAIL ? 'warnsave' : '';
   el.innerHTML = STOREFAIL ? 'Your browser is not saving this plan (private mode or storage full). <button class="linkbtn" data-act="save">Download a backup now</button> before you close the page.' : `Saved in this browser at ${new Date().toLocaleTimeString('en-NZ', { hour:'numeric', minute:'2-digit' })}. Not shared across devices: use “Save plan file” as a backup.`;
 }
-function cur(y) { y = y || plan.year; return plan.yp[y] = plan.yp[y] || { goal:'', sel:{}, res:{}, how:{}, other:{} }; }
+function cur(y) { y = y || plan.year; const p0 = plan.yp[y] = plan.yp[y] || { goal:'', sel:{}, res:{}, how:{}, other:{} }; ['sel','res','how','other','stage'].forEach(k => { if (!p0[k] || typeof p0[k] !== 'object') p0[k] = {}; }); return p0; }
 // Rating for an element in year y: the latest rating recorded in year y or earlier.
 function rating(id, y) { for (let k = y; k >= 1; k--) { const v = (plan.ry[k] || {})[id]; if (v) return { l: v, from: k }; } return null; }
 const lastRated = () => Math.max(0, ...Object.keys(plan.ry).filter(k => Object.keys(plan.ry[k]).length).map(Number));
@@ -1873,7 +1889,10 @@ function renderSetup() {
     <div class="wznav"><button class="btn primary" data-wz="next">${FSEL.size ? 'Next' : 'Skip for now'}</button></div>`;
   else if (st === 2) body = `<h2>What kind of work do you do, or want to move into?</h2><p class="hint">Pick any that apply. Options that suit your role are shown first.</p><div class="providers">${ROLES.map(r => `<button class="chip" data-role="${r[0]}" aria-pressed="${RSEL.has(r[0])}">${esc(r[1])}</button>`).join('')}</div>
     <div class="wznav"><button class="btn" data-wz="back">Back</button><button class="btn primary" data-wz="next">${RSEL.size ? 'Next' : 'Skip'}</button></div>`;
-  else if (st === 3) body = `<h2>Which year of the pathway are you in?</h2><p class="hint">Count from when you graduated. You can change this later.</p><div class="yearpick">${[1,2,3,4,5,6].map(y => `<button data-wzyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b><span>${esc(ST.find(s => s.id === stageOfYear(y)).name)}</span></button>`).join('')}</div>
+  else if (st === 3) body = `<h2>Which year of the pathway are you in?</h2><p class="hint">Count from when you graduated. You can change this later. More than six years in, or already chartered? Use the options underneath.</p><div class="yearpick">${[1,2,3,4,5,6].map(y => `<button data-wzyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b><span>${esc(ST.find(s => s.id === stageOfYear(y)).name)}</span></button>`).join('')}</div>
+    <h3 style="margin:14px 0 6px">Experienced engineers</h3>
+    <div class="yearpick"><button data-wzexp="exp" aria-pressed="${plan.exp === 'exp'}"><b>Experienced</b><span>Six or more years, working towards CPEng</span></button><button data-wzexp="cpeng" aria-pressed="${plan.exp === 'cpeng'}"><b>Already chartered</b><span>Keeping my competence current</span></button></div>
+    <p class="hint" style="margin:6px 0 0">Both use the Year 6 expectations: working on your own across all 12 elements.</p>
     <div class="wznav"><button class="btn" data-wz="back">Back</button></div>`;
   else if (st === 4) {
     const G = RG[WZ.q], y = plan.year, nG = G.ids.filter(id => rating(id, y)).length;
@@ -1890,11 +1909,18 @@ function renderSetup() {
     else body = `<h2>${g.length ? `You have ${g.length} gap${g.length > 1 ? 's' : ''} for Year ${y}` : inc ? `No gaps among the ${nr} elements you rated` : `No gaps found for Year ${y}`}</h2>${incMsg}
       ${g.length ? `<ul class="tight">${g.map(e => `<li><b>(${e.id}) ${esc(e.name)}</b>: ${PLAIN[rating(e.id, y).l].toLowerCase()}; by the end of Year ${y} aim for “${PLAIN[target(e, y)].toLowerCase()}”</li>`).join('')}</ul>
       <p class="hint">Most people make progress on 3–4 elements a year. We’ll start your plan with the ${Math.min(4, g.length)} biggest gaps; you can change this.</p>` : (inc ? '<p class="hint">Rate the rest to check for other gaps, or pick an element to stretch in your plan.</p>' : '<p class="hint">Good place to be. Pick an element to stretch in your plan.</p>')}
-      <div class="wznav"><button class="btn" data-wz="back">Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>`;
+      <div class="wznav"><button class="btn" data-wz="back">Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>${gpOn() ? '<p class="hint" style="margin:8px 0 0">General Practice: rate your technical topics in My needs, then pick two or three in your plan.</p>' : ''}`;
   }
   el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><button class="linkbtn" data-wz="close">Close</button></div>${bar}${body}`;
 }
 
+const STG = [['planned','Planned'],['learned','Learned'],['applied','Applied'],['evidenced','Evidence recorded'],['reviewed','Reviewed']];
+const STGN = Object.fromEntries(STG);
+function stageBar(id, P) {
+  const cur0 = (P.stage || {})[id] || 'planned', i0 = STG.findIndex(x => x[0] === cur0);
+  return `<h4>Progress</h4><div class="stagebar" role="group" aria-label="Progress">${STG.map(([k, n], i) => `<button data-pstage="${id}:${k}" aria-pressed="${k === cur0}" class="${i <= i0 ? 'done' : ''}">${n}</button>`).join('')}</div>
+    <p class="hint" style="margin:4px 0 10px">Learned: you’ve done the course or reading. Applied: you’ve used it on a project. Reviewed: someone senior has checked that work.</p>`;
+}
 const GPT = [
   { name:'Practice, documentation and assurance', ids:['triage-integration','documentation-consenting','standards-regulation','practice-assurance','construction-monitoring'] },
   { name:'Ground and site', ids:['site-investigation','ground-foundations','retaining-walls','earthworks-fill-erosion'] },
@@ -1903,6 +1929,20 @@ const GPT = [
   { name:'Interfaces with other disciplines', ids:['fire-interfaces','building-services-interfaces','environmental-interfaces','enclosure-durability'] },
 ];
 const gpOn = () => FSEL.has('General Practice');
+const EXPN = { exp:'experienced', cpeng:'already chartered' };
+const GPL = { X:'Not in my work', N:'Not yet', A:'Aware', P:'Practise', C:'Complex' };
+const GPLD = { X:'This topic isn’t part of the work I do or plan to do.', N:'I couldn’t yet brief a specialist on this.', A:'I can brief a specialist and read their advice.', P:'I do routine work on this to standards, knowing the limits.', C:'I handle complex work on this (home field only).' };
+function gpRating(m, y) { y = y || plan.year; for (let k = y; k >= 1; k--) { const v = ((plan.gy || {})[k] || {})[m]; if (v) return { l: v, from: k }; } return null; }
+const gpPriority = (m, y) => { const r = gpRating(m, y); return r && (r.l === 'N' || r.l === 'A'); };
+function renderGPNeeds() {
+  const box = $('gp-needs'); if (!box) return;
+  if (!gpOn()) { box.innerHTML = ''; return; }
+  const y = plan.year, all = GPT.flatMap(g => g.ids), nr = all.filter(m => gpRating(m, y)).length, pr = all.filter(m => gpPriority(m, y));
+  box.innerHTML = `<h3 style="margin:16px 0 4px">General Practice topics</h3>
+    <p class="hint" style="margin:0 0 8px">Rate the topics your work involves. <b>Aware</b>: you can brief a specialist and read their advice. <b>Practise</b>: routine work to standards. <b>Complex</b>: your home field only. Topics in your work rated “Not yet” or “Aware” are flagged as priorities in your plan. ${nr} of ${all.length} rated.</p>
+    ${pr.length ? `<p class="gapbox" style="margin:0 0 8px"><b>Priority topics:</b> ${pr.map(m => esc(GPM[m])).join('; ')}</p>` : ''}
+    ${GPT.map((g, gi) => { const n = g.ids.filter(m => gpRating(m, y)).length; return `<details class="gprate" ${WZ.gpo === gi ? 'open' : ''} data-gpg="${gi}"><summary>${esc(g.name)} <small>${n} of ${g.ids.length} rated</small></summary>${g.ids.map(m => { const r = gpRating(m, y), cur = ((plan.gy || {})[y] || {})[m] || ''; return `<div class="gprow"><div><b>${esc(GPM[m])}</b>${r && !cur ? ` <small class="hint">(from Year ${r.from})</small>` : ''}</div><div class="gpseg" role="group" aria-label="Rate ${esc(GPM[m])}">${['X','N','A','P','C'].map(l => `<button data-gpr="${m}:${l}" aria-pressed="${r ? r.l === l : false}" title="${esc(GPLD[l])}">${GPL[l]}</button>`).join('')}</div></div>`; }).join('')}</details>`; }).join('')}`;
+}
 function gpItems(P) { return gpOn() ? Object.keys(P.sel).filter(k => k.startsWith('gp-') && GPM[k.slice(3)] && P.sel[k]).map(k => ({ id:k, mod:k.slice(3), name:'General practice: ' + GPM[k.slice(3)] })) : []; }
 function evItems() { return EL.map(e => ({ id:e.id, label:`(${e.id}) ${e.name}` })).concat(Object.keys(GPM).map(m => ({ id:'gp-' + m, label:'General practice: ' + GPM[m] }))).filter(x => (plan.ev[x.id] || []).length); }
 function evBlock(id, looksFor) {
@@ -1922,13 +1962,15 @@ function gpPlanHTML(y, P) {
   const sel = gpItems(P), n = sel.length;
   let h = `<h3 class="planh">General Practice topics for Year ${y}</h3>
     <p class="hint" style="margin:0 0 8px">Plan General Practice by topic. Pick the two or three topics your projects will involve this year; your professional elements are planned below. Each topic lists NZ guidance first, tagged with the depth the draft BoKS expects.</p>
-    <div class="gptopics">${GPT.map(g => `<div><h4>${esc(g.name)}</h4><div class="gpchips">${g.ids.map(m => `<button data-gpt="${m}" aria-pressed="${!!P.sel['gp-' + m]}">${esc(GPM[m])}</button>`).join('')}</div></div>`).join('')}</div>
+    <div class="gptopics">${GPT.map(g => `<div><h4>${esc(g.name)}</h4><div class="gpchips">${g.ids.map(m => `<button data-gpt="${m}" aria-pressed="${!!P.sel['gp-' + m]}">${esc(GPM[m])}${gpPriority(m, y) ? ' <span class="prio">Priority</span>' : gpRating(m, y) ? ` <span class="gprl">${GPL[gpRating(m, y).l]}</span>` : ''}</button>`).join('')}</div></div>`).join('')}</div>
+    ${(() => { const pr = GPT.flatMap(g => g.ids).filter(m => gpPriority(m, y)); return pr.length && !n ? `<p style="margin:8px 0 0"><button class="btn small" data-gpprio="1">Pick my top ${Math.min(3, pr.length)} priority topic${pr.length > 1 ? 's' : ''}</button></p>` : !GPT.some(g => g.ids.some(m => gpRating(m, y))) ? '<p class="hint" style="margin:8px 0 0">Rate your topics in <a href="#view-needs">My needs</a> to see your priorities here.</p>' : ''; })()}
     ${n > 3 ? `<p class="nudge" style="margin:8px 0 0">${n} topics picked. Two or three a year is plenty alongside project work; finish these before adding more.</p>` : n ? '' : '<p class="hint" style="margin:8px 0 0">No topics picked yet.</p>'}`;
   sel.forEach(({ id, mod }) => {
     const list = rankPick(RES.filter(r => r.gm === mod)), chosen = new Set(P.res[id] || []);
     const first = list.filter((r, i) => i < 3 || chosen.has(r.t)), rest = list.filter(r => !first.includes(r));
-    h += `<div class="gpcard"><div class="gpcard-h"><h4>${esc(GPM[mod])}</h4><button class="linkbtn" data-gpt="${mod}" aria-label="Remove topic ${esc(GPM[mod])}">Remove topic</button></div><div class="plan-exp">
-      <div><h4>How I will build it</h4>
+    const gr = gpRating(mod, y);
+    h += `<div class="gpcard"><div class="gpcard-h"><h4>${esc(GPM[mod])}${gr ? ` <small class="hint">· now: ${GPL[gr.l]}</small>` : ''}</h4><button class="linkbtn" data-gpt="${mod}" aria-label="Remove topic ${esc(GPM[mod])}">Remove topic</button></div><div class="plan-exp">
+      <div>${stageBar(id, P)}<h4>How I will build it</h4>
         <textarea data-how="${id}" placeholder="Project or task; who will review your work; by when">${esc(P.how[id] || '')}</textarea>
         <h4 style="margin-top:10px">Other training or support needed</h4>
         <input type="text" data-other="${id}" value="${esc(P.other[id] || '')}" placeholder="For example: specialist review, site visits with a mentor">
@@ -1958,7 +2000,7 @@ function rowHTML(el, y, P) {
     const catchup = gp > 0 && old.length ? `<details class="catch"><summary>Catch-up options from earlier years</summary><div style="margin-top:6px">${optionGroups(el.id, old, chosen, true)}</div></details>` : '';
     const ev = plan.ev[el.id] || [];
     h += `<div class="plan-exp">
-      <div><h4>Aim by end of Year ${y}: ${PLAIN[t]}</h4><p>${esc(LV[el.id][t])}</p>
+      <div>${stageBar(el.id, P)}<h4>Aim by end of Year ${y}: ${PLAIN[t]}</h4><p>${esc(LV[el.id][t])}</p>
         ${nl && nl !== t ? `<h4 style="margin-top:10px">Your next step: ${PLAIN[nl]}</h4><p>${esc(LV[el.id][nl])}</p>` : ''}
         <h4 style="margin-top:10px">How I will build it</h4>
         <textarea data-how="${el.id}" placeholder="Project, task or role; who will supervise or review; by when">${esc(P.how[el.id] || '')}</textarea>
@@ -1973,10 +2015,11 @@ function rowHTML(el, y, P) {
   return h;
 }
 
-function renderPlan() { _renderPlan(); restoreDrafts(); }
+function renderPlan() { _renderPlan(); renderGPNeeds(); restoreDrafts(); }
 function _renderPlan() {
   const y = plan.year, P = cur();
-  $('plan-year').innerHTML = [1,2,3,4,5,6].map(k => `<option value="${k}" ${y === k ? 'selected' : ''}>Year ${k} (${ST.find(s => s.id === stageOfYear(k)).name})</option>`).join('');
+  $('plan-year').innerHTML = [1,2,3,4,5,6].map(k => `<option value="${k}" ${y === k ? 'selected' : ''}>${k === 6 && plan.exp ? `Year 6+ (${EXPN[plan.exp]})` : `Year ${k} (${ST.find(s => s.id === stageOfYear(k)).name})`}</option>`).join('');
+  $('exp-note').innerHTML = plan.exp === 'cpeng' ? 'Already chartered: use this to plan CPD and keep evidence current for your next reassessment. Year 6 expectations apply.' : plan.exp === 'exp' ? 'Experienced engineer: Year 6 expectations apply. Your gaps show where to build evidence before applying for CPEng.' : '';
   $('plan-goal').value = P.goal || '';
   renderYears();
   const head = `<div class="th">Element</div><div class="th">Aim by end of Year ${y}</div><div class="th">Where I am</div><div class="th">Gap</div><div class="th">Next 12 months</div>`;
@@ -2014,14 +2057,14 @@ function planText() {
   t += `Gaps against Year ${y} targets: ${gaps.length ? gaps.map(el => `(${el.id})${openSince(el, y) < y ? ' since Year ' + openSince(el, y) : ''}`).join(', ') : 'none recorded'}\n\n`;
   sel.forEach(el => {
     const r = rating(el.id, y);
-    t += `(${el.id}) ${el.name}\n  Where I am: ${r ? PLAIN[r.l] : 'not rated'}; aim: ${PLAIN[target(el, y)]}\n`;
+    t += `(${el.id}) ${el.name}\n  Where I am: ${r ? PLAIN[r.l] : 'not rated'}; aim: ${PLAIN[target(el, y)]}; progress: ${STGN[(P.stage || {})[el.id] || 'planned']}\n`;
     if (P.how[el.id]) t += `  How: ${P.how[el.id]}\n`;
     (P.res[el.id] || []).forEach(title => { const x = RES.find(q => q.t === title); if (x) t += `  - ${x.t} (${x.by}, ${ACC[x.a]}${x.p ? ', ' + x.p : ''}) ${x.u}\n`; });
     if (P.other[el.id]) t += `  Other support: ${P.other[el.id]}\n`;
     t += '\n';
   });
   gpItems(P).forEach(g => {
-    t += `${g.name}\n`;
+    { const gr = gpRating(g.mod, y); t += `${g.name}\n  Now: ${gr ? GPL[gr.l] : 'not rated'}; progress: ${STGN[(P.stage || {})[g.id] || 'planned']}\n`; }
     if (P.how[g.id]) t += `  How: ${P.how[g.id]}\n`;
     (P.res[g.id] || []).forEach(title => { const x = RES.find(q => q.t === title); if (x) t += `  - ${x.t} (${x.by}, ${ACC[x.a]}${x.p ? ', ' + x.p : ''}) ${x.u}\n`; });
     if (P.other[g.id]) t += `  Other support: ${P.other[g.id]}\n`;
@@ -2044,11 +2087,11 @@ function renderPlanSummary() {
   const loadMsg = load || gpI.length > 3 ? `<p class="nudge" style="margin:6px 0 0">This is a full plan: ${nEl} element${nEl === 1 ? '' : 's'}${gpI.length ? `, ${gpI.length} General Practice topic${gpI.length > 1 ? 's' : ''}` : ''} and ${allRes.length} resource${allRes.length === 1 ? '' : 's'}${tt.hrs ? `, about ${tt.hrs} hours` : ''}. Three or four elements and one or two resources each is plenty for a year; you can add more once these are done.</p>` : (allRes.length ? '<p class="hint" style="margin:6px 0 0">A manageable plan. Most growth will come from the project work you note under each element.</p>' : '');
   $('plan-summary').innerHTML = `<div><h3>Plan summary · Year ${y}</h3>${P.goal ? `<p style="margin:4px 0 0"><b>Goal:</b> ${esc(P.goal)}</p>` : ''}${n ? `<p style="margin:4px 0 0"><b>Practice fields:</b> ${esc([...FSEL].map(fplan).join(', '))}${SSEL.size ? ` · ${esc([...SSEL].map(x => SECN[x]).join(', '))}` : ''}</p>` : ''}${RSEL.size ? `<p style="margin:4px 0 0"><b>Role:</b> ${esc([...RSEL].map(r => ROLEN[r]).join(', '))}</p>` : ''}</div>
     <div class="shortlist"><div><b>${allRes.length}</b><span>options chosen</span></div><div><b>${tt.cost ? (tt.from ? 'from ' : '') + '$' + tt.cost.toLocaleString('en-NZ') : '$0'}</b><span>known cost (NZD)${tt.unpriced ? `; ${tt.unpriced} paid item${tt.unpriced > 1 ? 's' : ''} without a price` : ''}</span></div><div><b>${tt.hrs || '?'} of ${cpd}</b><span>CPD hours listed, of your yearly target${tt.hrs ? '' : ' (most items don’t list hours)'}</span></div>${mem ? `<div><b>${mem}</b><span>members-only resources</span></div>` : ''}</div>${loadMsg}
-    ${sel.map(el => { const r = rating(el.id, y), gp = gapAt(el, y); return `<div><b>(${el.id}) ${esc(el.name)}</b> · now: ${r ? PLAIN[r.l].toLowerCase() : 'not rated'}; aim: ${PLAIN[target(el, y)].toLowerCase()}${gp > 0 && openSince(el, y) < y ? ` · gap open since Year ${openSince(el, y)}` : ''}
+    ${sel.map(el => { const r = rating(el.id, y), gp = gapAt(el, y); return `<div><b>(${el.id}) ${esc(el.name)}</b> · now: ${r ? PLAIN[r.l].toLowerCase() : 'not rated'}; aim: ${PLAIN[target(el, y)].toLowerCase()}${gp > 0 && openSince(el, y) < y ? ` · gap open since Year ${openSince(el, y)}` : ''} · <span class="stg">${STGN[(P.stage || {})[el.id] || 'planned']}</span>
       ${P.how[el.id] ? `<br>${esc(P.how[el.id])}` : ''}
       ${(P.res[el.id] || []).length ? `<ul>${P.res[el.id].map(t => { const x = RES.find(q => q.t === t); return x ? `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> · ${esc(x.by)}${x.a === 'members' ? ' · Members' : ''}${x.p ? ' · ' + esc(x.p) : ''}</li>` : ''; }).join('')}</ul>` : ''}
       ${P.other[el.id] ? `Other support: ${esc(P.other[el.id])}` : ''}</div>`; }).join('')}
-    ${gpI.map(g => `<div><b>${esc(g.name)}</b>${P.how[g.id] ? `<br>${esc(P.how[g.id])}` : ''}
+    ${gpI.map(g => `<div><b>${esc(g.name)}</b>${gpRating(g.mod, y) ? ` · now: ${GPL[gpRating(g.mod, y).l].toLowerCase()}` : ''} · <span class="stg">${STGN[(P.stage || {})[g.id] || 'planned']}</span>${P.how[g.id] ? `<br>${esc(P.how[g.id])}` : ''}
       ${(P.res[g.id] || []).length ? `<ul>${P.res[g.id].map(t => { const x = RES.find(q => q.t === t); return x ? `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> · ${esc(x.by)}${x.a === 'members' ? ' · Members' : ''}${x.p ? ' · ' + esc(x.p) : ''}</li>` : ''; }).join('')}</ul>` : ''}
       ${P.other[g.id] ? `Other support: ${esc(P.other[g.id])}` : ''}</div>`).join('')}
     ${evHTML}
@@ -2060,7 +2103,7 @@ const PILOT = { feedbackTo: '', name: 'engineering learning pathway pilot' }; //
 let U = {}; try { U = JSON.parse(localStorage.getItem('cpeng-usage') || '{}') || {}; } catch (_) { U = {}; }
 function bump(k) { U[k] = (U[k] || 0) + 1; U.last = new Date().toISOString(); if (!U.first) U.first = U.last; try { localStorage.setItem('cpeng-usage', JSON.stringify(U)); } catch (_) {} }
 bump('visits');
-function planDefaults() { const o = x => x && typeof x === 'object' && !Array.isArray(x); ['ry','yp','ev','rem'].forEach(k => { if (!o(plan[k])) plan[k] = {}; }); if (!o(plan.mentor)) plan.mentor = { name:'', email:'' }; if (!(plan.year >= 1 && plan.year <= 6)) plan.year = 1; }
+function planDefaults() { const o = x => x && typeof x === 'object' && !Array.isArray(x); ['ry','yp','ev','rem','gy'].forEach(k => { if (!o(plan[k])) plan[k] = {}; }); if (!o(plan.mentor)) plan.mentor = { name:'', email:'' }; if (!(plan.year >= 1 && plan.year <= 6)) plan.year = 1; }
 planDefaults();
 const enc = encodeURIComponent;
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || '');
@@ -2244,7 +2287,7 @@ function setRating(id, l) {
 }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-wz],[data-wzyear],[data-ratepick],[data-ratebtn],[data-gpt],[data-evadd],[data-evdel]'); if (!b) return;
+  const b = e.target.closest('[data-wz],[data-wzyear],[data-wzexp],[data-gpr],[data-gpprio],[data-pstage],[data-ratepick],[data-ratebtn],[data-gpt],[data-evadd],[data-evdel]'); if (!b) return;
   const d = b.dataset;
   if (d.wz !== undefined) {
     const w = d.wz;
@@ -2264,7 +2307,8 @@ document.addEventListener('click', e => {
     }
     renderSetup(); if (w === 'close') showView(VIEW); else if (w !== 'rate' && w !== 'open') $('setup').scrollIntoView({block:'start'}); return;
   }
-  if (d.wzyear) { plan.year = Number(d.wzyear); savePlan(); WZ.step = 4; WZ.q = 0; renderSetup(); renderPlan(); return; }
+  if (d.wzexp) { plan.exp = d.wzexp; plan.year = 6; savePlan(); WZ.step = 4; WZ.q = 0; renderSetup(); renderPlan(); return; }
+  if (d.wzyear) { plan.year = Number(d.wzyear); delete plan.exp; savePlan(); WZ.step = 4; WZ.q = 0; renderSetup(); renderPlan(); return; }
   if (d.ratepick !== undefined) {
     const [id, l] = d.ratepick.split(':'); setRating(id, l);
     if (WZ.open && WZ.step === 4 && b.closest('#setup')) {
@@ -2275,12 +2319,18 @@ document.addEventListener('click', e => {
     renderPlan(); return;
   }
   if (d.ratebtn) { RO = RO === d.ratebtn ? null : d.ratebtn; renderPlan(); return; }
+  if (d.pstage) { const [id, k] = d.pstage.split(':'), P = cur(); P.stage = P.stage || {}; P.stage[id] = k; savePlan(); renderPlan(); return; }
+  if (d.gpr) { const [m, l] = d.gpr.split(':'), y = plan.year; plan.gy = plan.gy || {}; plan.gy[y] = plan.gy[y] || {};
+    if (plan.gy[y][m] === l) delete plan.gy[y][m]; else plan.gy[y][m] = l; const g = b.closest('[data-gpg]'); WZ.gpo = g ? Number(g.dataset.gpg) : null;
+    savePlan(); const sy = window.scrollY; renderPlan(); window.scrollTo(0, sy); const nb = document.querySelector(`[data-gpr="${d.gpr}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
+  if (d.gpprio) { const P = cur(); GPT.flatMap(g => g.ids).filter(m => gpPriority(m)).sort((a, b) => (gpRating(a).l === 'N' ? 0 : 1) - (gpRating(b).l === 'N' ? 0 : 1)).slice(0, 3).forEach(m => { P.sel['gp-' + m] = true; }); savePlan(); renderPlan(); return; }
   if (d.gpt) { const P = cur(), k = 'gp-' + d.gpt; if (P.sel[k]) delete P.sel[k]; else P.sel[k] = true; savePlan(); renderPlan(); return; }
   if (d.evadd) {
     const id = d.evadd, what = $('evw-' + id).value.trim();
     if (!what) { $('evw-' + id).focus(); return; }
     ['evd-','evw-','evc-','evr-'].forEach(k => delete EVDRAFT[k + id]);
     (plan.ev[id] = plan.ev[id] || []).push({ d: $('evd-' + id).value, what, dec: $('evc-' + id).value.trim(), rev: $('evr-' + id).value.trim(), y: plan.year });
+    { const P = cur(); P.stage = P.stage || {}; const ix = STG.findIndex(x => x[0] === (P.stage[id] || 'planned')); if (ix < 3) P.stage[id] = 'evidenced'; }
     state.done[id] = true; save(); savePlan(); renderPlan(); renderTop(); return;
   }
   if (d.evdel) { const [id, i] = d.evdel.split(':'); if (!confirm('Delete this evidence entry?')) return; plan.ev[id].splice(Number(i), 1); savePlan(); renderPlan(); return; }
@@ -2288,7 +2338,7 @@ document.addEventListener('click', e => {
 
 $('plan').addEventListener('change', e => {
   const t = e.target, P = cur();
-  if (t.id === 'plan-year') { plan.year = Number(t.value); savePlan(); renderPlan(); return; }
+  if (t.id === 'plan-year') { plan.year = Number(t.value); if (plan.year !== 6) delete plan.exp; savePlan(); renderPlan(); return; }
   if (t.dataset.sel) { P.sel[t.dataset.sel] = t.checked; if (!t.checked) delete P.sel[t.dataset.sel]; savePlan(); renderPlan(); return; }
   if (t.dataset.pick) { const id = t.dataset.pick, c = new Set(P.res[id] || []); t.checked ? c.add(t.value) : c.delete(t.value); P.res[id] = [...c]; savePlan(); renderPlan(); return; }
   if (t.id === 'plan-file' && t.files && t.files[0]) {
@@ -2372,7 +2422,7 @@ $('plan').addEventListener('click', async e => {
   }
   else if (act === 'clear') {
     if (!confirm(`Clear your Year ${plan.year} ratings and plan? Other years and your evidence log are kept. This cannot be undone.`)) return;
-    delete plan.ry[plan.year]; delete plan.yp[plan.year]; savePlan(); renderPlan(); msg.textContent = `Year ${plan.year} cleared.`;
+    delete plan.ry[plan.year]; delete plan.yp[plan.year]; if (plan.gy) delete plan.gy[plan.year]; savePlan(); renderPlan(); msg.textContent = `Year ${plan.year} cleared.`;
   }
 });
 $('libq').addEventListener('input', e => { state.q = e.target.value.trim(); state.libn = 12; renderLibrary(); });
