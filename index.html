@@ -284,6 +284,8 @@ details.catch summary { cursor: pointer; color: var(--accent); }
 .tabs button[aria-current="page"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
 .tabs button[aria-current="page"] b { background: var(--surface); }
 .tabs .progress { margin-left: auto; font-size: 13px; color: var(--muted); }
+body.wz-open .tabs, body.wz-open .topsearch { display: none !important; }
+.profline { margin: 4px 0 8px; font-size: 14px; }
 .viewnext { display: flex; justify-content: flex-end; margin-top: 14px; }
 body[data-view="profile"] [data-v]:not([data-v~="profile"]), body[data-view="needs"] [data-v]:not([data-v~="needs"]), body[data-view="plan"] [data-v]:not([data-v~="plan"]), body[data-view="library"] [data-v]:not([data-v~="library"]), body.wz-open [data-v] { display: none !important; }
 @media (max-width: 640px) { .tabs { display: grid; grid-template-columns: 1fr 1fr; } .tabs .progress { grid-column: 1 / -1; margin: 0; } .tabs button { font-size: 13.5px; } }
@@ -375,6 +377,7 @@ details.rowgroup > summary { cursor: pointer; font-weight: 600; font-size: 14px;
 .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .feedback { display: grid; gap: 12px; border-color: var(--accent); }
+.feedback[hidden], [hidden] { display: none !important; }
 .fbq { display: grid; gap: 6px; }
 .fbq > b { font-size: 14px; }
 .scale { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -446,14 +449,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 <div class="wrap" id="top">
   <header>
     <h1>Engineering Learning Pathway</h1>
-    <p class="lede">Plan your professional development one year at a time, using the 12 competence elements in rule 6(2) of the CPEng Rules 2026 as a guide. Tell us your practice fields and role, rate yourself against each element, and choose from grouped learning options for each gap. This is a learning tool: completing it does not show that you meet the competence standard, because CPEng assessment looks at evidence from your own engineering work.</p>
+    <p class="lede">Plan your professional development one year at a time, using the 12 competence elements in rule 6(2) of the CPEng Rules 2026 as a guide. Start with your year since graduating, then your practice fields and role. Rate yourself against each element and choose from grouped learning options for each gap. This is a learning tool: completing it does not show that you meet the competence standard, because CPEng assessment looks at evidence from your own engineering work.</p>
   </header>
   <div class="pilot" role="note"><b>Pilot</b><span>This tool is a pilot. It takes about 10 minutes to try. Your plan stays on your device.</span></div>
 
   <nav class="tabs" aria-label="Sections">
-    <button data-view="profile"><b>1</b>My profile</button>
+    <button data-view="plan"><b>1</b>My plan</button>
     <button data-view="needs"><b>2</b>My needs</button>
-    <button data-view="plan"><b>3</b>My plan</button>
+    <button data-view="profile"><b>3</b>Fields and role</button>
     <button data-view="library"><b>4</b>Library</button>
     <span class="progress" id="progress"></span>
   </nav>
@@ -472,7 +475,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     <div class="providers" id="role-chips" role="group" aria-label="My role"></div>
     <div class="fieldinfo" id="field-info"></div>
     <p class="memcall" id="member-callout" hidden></p>
-    <div class="viewnext"><button class="btn primary" data-view="needs">Next: my development needs</button></div>
+    <div class="viewnext"><button class="btn primary" data-view="plan">Back to my plan</button></div>
   </section>
 
   <section class="card" id="needs" data-v="needs">
@@ -483,20 +486,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     <div class="yearstrip" id="plan-years" role="group" aria-label="Pathway years"></div>
     <div id="plan-gaps"></div>
     <div id="gp-needs"></div>
-    <div class="viewnext"><button class="btn primary" data-view="plan">Next: build my plan</button></div>
+    <div class="viewnext"><button class="btn primary" data-view="plan">Back to my plan</button></div>
   </section>
 
   <section class="card plan" id="plan" data-v="plan">
     <h2>My 12-month development plan</h2>
     <p class="hint" style="margin:4px 0 0">Your gaps for the year come first. Tick “Develop this” to see options grouped by topic and to log evidence. Ratings carry forward until you change them. Saved in this browser; use “Save plan file” to move it to another device.</p>
     <div class="plan-head">
-      <label>Year of pathway you are entering
+      <label>Year since graduating
         <select id="plan-year"></select>
       </label>
       <label class="goal">My development goal for the next 12 months
         <input type="text" id="plan-goal" placeholder="For example: lead the design of a complex package with recorded delegation">
       </label>
     </div>
+    <p class="profline" id="prof-line"></p>
     <div id="plan-body"></div>
     <p class="warn" id="plan-warn"></p>
     <div class="plan-actions">
@@ -2003,18 +2007,17 @@ function renderSetup() {
   document.body.classList.toggle('wz-open', !!WZ.open);
   if (!WZ.open) { el.className = 'card setup closed'; el.innerHTML = `<span>${setupDone ? 'Guided set-up done.' : 'New here?'}</span> <button class="btn small" data-wz="open">${setupDone ? 'Run guided set-up again' : 'Start guided set-up'}</button>`; return; }
   el.className = 'card setup';
-  const st = WZ.step, bar = `<div class="wzbar">${['Fields','Role','Year','Rate','Done'].map((x, i) => `<span class="${i + 1 === st ? 'on' : i + 1 < st ? 'done' : ''}">${i + 1}. ${x}</span>`).join('')}</div>`;
+  const st = WZ.step, bar = `<div class="wzbar">${['Year','Fields','Role','Rate','Done'].map((x, i) => `<span class="${i + 1 === st ? 'on' : i + 1 < st ? 'done' : ''}">${i + 1}. ${x}</span>`).join('')}</div>`;
   let body = '';
-  if (st === 1) body = `<h2>Which practice fields are you working towards?</h2><p class="hint">Pick one or more. Professional resources apply whatever you choose. General Practice is a learning pathway for whole-of-project work across fields; pick your home field too.</p><div class="providers">${FIELDS.map(f => `<button class="chip" data-field="${esc(f)}" aria-pressed="${FSEL.has(f)}">${esc(fname(f))}</button>`).join('')}</div>
+  if (st === 2) body = `<h2>Which practice fields are you working towards?</h2><p class="hint">Pick one or more. Professional resources apply whatever you choose. General Practice is a learning pathway for whole-of-project work across fields; pick your home field too.</p><div class="providers">${FIELDS.map(f => `<button class="chip" data-field="${esc(f)}" aria-pressed="${FSEL.has(f)}">${esc(fname(f))}</button>`).join('')}</div>
     ${FSEL.has('Structural') ? sectorChips() : ''}${FSEL.has('General Practice') ? gpBox() : ''}
-    <div class="wznav"><button class="btn primary" data-wz="next">${FSEL.size ? 'Next' : 'Skip for now'}</button></div>`;
-  else if (st === 2) body = `<h2>What kind of work do you do, or want to move into?</h2><p class="hint">Pick any that apply. Options that suit your role are shown first.</p><div class="providers">${ROLES.map(r => `<button class="chip" data-role="${r[0]}" aria-pressed="${RSEL.has(r[0])}">${esc(r[1])}</button>`).join('')}</div>
+    <div class="wznav"><button class="btn" data-wz="back">Back</button><button class="btn primary" data-wz="next">${FSEL.size ? 'Next' : 'Skip for now'}</button></div>`;
+  else if (st === 3) body = `<h2>What kind of work do you do, or want to move into?</h2><p class="hint">Pick any that apply. Options that suit your role are shown first.</p><div class="providers">${ROLES.map(r => `<button class="chip" data-role="${r[0]}" aria-pressed="${RSEL.has(r[0])}">${esc(r[1])}</button>`).join('')}</div>
     <div class="wznav"><button class="btn" data-wz="back">Back</button><button class="btn primary" data-wz="next">${RSEL.size ? 'Next' : 'Skip'}</button></div>`;
-  else if (st === 3) body = `<h2>Which year of the pathway are you in?</h2><p class="hint">Count from when you graduated. You can change this later. More than six years in, or already chartered? Use the options underneath.</p><div class="yearpick">${[1,2,3,4,5,6].map(y => `<button data-wzyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b><span>${esc(ST.find(s => s.id === stageOfYear(y)).name)}</span></button>`).join('')}</div>
+  else if (st === 1) body = `<h2>Which year after graduating are you in?</h2><p class="hint">Count from when you graduated. You can change this later. More than six years in, or already chartered? Use the options underneath.</p><div class="yearpick">${[1,2,3,4,5,6].map(y => `<button data-wzyear="${y}" aria-pressed="${plan.year === y}"><b>Year ${y}</b><span>${esc(ST.find(s => s.id === stageOfYear(y)).name)}</span></button>`).join('')}</div>
     <h3 style="margin:14px 0 6px">Experienced engineers</h3>
     <div class="yearpick"><button data-wzexp="exp" aria-pressed="${plan.exp === 'exp'}"><b>Experienced</b><span>Six or more years, working towards CPEng</span></button><button data-wzexp="cpeng" aria-pressed="${plan.exp === 'cpeng'}"><b>Already chartered</b><span>Keeping my competence current</span></button></div>
-    <p class="hint" style="margin:6px 0 0">Both use the Year 6 expectations: working on your own across all 12 elements.</p>
-    <div class="wznav"><button class="btn" data-wz="back">Back</button></div>`;
+    <p class="hint" style="margin:6px 0 0">Both use the Year 6 expectations: working on your own across all 12 elements.</p>`;
   else if (st === 4) {
     const G = RG[WZ.q], y = plan.year, nG = G.ids.filter(id => rating(id, y)).length;
     body = `<p class="hint" style="margin:0">Step ${WZ.q + 1} of ${RG.length} · Year ${y} · ${EL.filter(e => rating(e.id, y)).length} of 12 rated</p><div class="qbar"><i style="width:${(WZ.q / RG.length) * 100}%"></i></div>
@@ -2140,6 +2143,7 @@ function renderPlan() { _renderPlan(); renderGPNeeds(); restoreDrafts(); }
 function _renderPlan() {
   const y = plan.year, P = cur();
   $('plan-year').innerHTML = [1,2,3,4,5,6].map(k => `<option value="${k}" ${y === k ? 'selected' : ''}>${k === 6 && plan.exp ? `Year 6+ (${EXPN[plan.exp]})` : `Year ${k} (${ST.find(s => s.id === stageOfYear(k)).name})`}</option>`).join('');
+  $('prof-line').innerHTML = `<b>Practice fields:</b> ${FSEL.size ? esc([...FSEL].map(fplan).join(', ')) : 'none chosen (professional resources only)'} · <b>Role:</b> ${RSEL.size ? esc([...RSEL].map(r => ROLEN[r]).join(', ')) : 'not set'} <button class="linkbtn" data-view="profile">Change</button>`;
   $('exp-note').innerHTML = plan.exp === 'cpeng' ? 'Already chartered: use this to plan CPD and keep evidence current for your next reassessment. Year 6 expectations apply.' : plan.exp === 'exp' ? 'Experienced engineer: Year 6 expectations apply. Your gaps show where to build evidence before applying for CPEng.' : '';
   $('plan-goal').value = P.goal || '';
   renderYears();
@@ -2428,8 +2432,8 @@ document.addEventListener('click', e => {
     }
     renderSetup(); if (w === 'close') showView(VIEW); else if (w !== 'rate' && w !== 'open') $('setup').scrollIntoView({block:'start'}); return;
   }
-  if (d.wzexp) { plan.exp = d.wzexp; plan.year = 6; savePlan(); WZ.step = 4; WZ.q = 0; renderSetup(); renderPlan(); return; }
-  if (d.wzyear) { plan.year = Number(d.wzyear); delete plan.exp; savePlan(); WZ.step = 4; WZ.q = 0; renderSetup(); renderPlan(); return; }
+  if (d.wzexp) { plan.exp = d.wzexp; plan.year = 6; savePlan(); WZ.step = 2; WZ.q = 0; renderSetup(); renderPlan(); return; }
+  if (d.wzyear) { plan.year = Number(d.wzyear); delete plan.exp; savePlan(); WZ.step = 2; WZ.q = 0; renderSetup(); renderPlan(); return; }
   if (d.ratepick !== undefined) {
     const [id, l] = d.ratepick.split(':'); setRating(id, l);
     if (WZ.open && WZ.step === 4 && b.closest('#setup')) {
@@ -2563,7 +2567,7 @@ async function libDownload(kind) {
 // ---------- Views ----------
 const VIEWS = ['profile','needs','plan','library'];
 let VIEW = (location.hash.match(/^#view-(\w+)/) || [])[1];
-if (!VIEWS.includes(VIEW)) VIEW = setupDone ? 'plan' : 'profile';
+if (!VIEWS.includes(VIEW)) VIEW = 'plan';
 function showView(v, noScroll) {
   if (!VIEWS.includes(v)) return;
   VIEW = v; document.body.dataset.view = v;
