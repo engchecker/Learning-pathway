@@ -385,6 +385,7 @@ details.rowgroup > summary { cursor: pointer; font-weight: 600; font-size: 14px;
 @media print { .setup, .evform, [data-evdel] { display: none !important; } }
 
 /* Pilot, search, sharing, feedback */
+.pilot button { margin-left: auto; }
 .pilot { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-size: 14px; }
 .pilot b { color: var(--accent); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
 .pilot span { flex: 1 1 300px; }
@@ -474,7 +475,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     <h1>Engineering Learning Pathway</h1>
     <p class="lede">Plan your professional development one year at a time, using the 12 competence elements in rule 6(2) of the CPEng Rules 2026 as a guide. Start with your year since graduating, then your practice fields and role. Rate yourself against each element and choose from grouped learning options for each gap. This is a learning tool: completing it does not show that you meet the competence standard, because CPEng assessment looks at evidence from your own engineering work.</p>
   </header>
-  <div class="pilot" role="note"><b>Pilot</b><span>This tool is a pilot. It takes about 10 minutes to try. Your plan stays on your device.</span></div>
+  <div class="pilot" role="note"><b>Pilot</b><span>This tool is a pilot. It takes about 10 minutes to try. Your plan stays on your device.</span><button class="btn small" data-fb="open">Give feedback</button></div>
 
   <nav class="tabs" aria-label="Sections">
     <button data-view="plan"><b>1</b>My plan</button>
@@ -533,7 +534,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
       <h3>Record your learning as you go</h3>
       <p>Download the learning record and complete one section for each focus in your plan. It takes you through the learning cycle: plan, learn, apply, verify, review and reflect. Agree time, cost and support with your mentor.</p>
       <p class="mvvline"><b>Verify before you rely on a computer model.</b> In every field and at every stage, predict the answer first and check the model reproduces it. The record prompts you for this. <button class="linkbtn" data-mvv="1">Resources on model verification</button></p>
-      <a class="btn primary" href="learning-record-template.docx" download>Download learning record (Word)</a>
+      <button class="btn primary" data-rec="1">Download my learning record (Word)</button> <a class="linkbtn" href="learning-record-template.docx" download>or a blank template</a>
+      <p class="hint" id="rec-msg" role="status" aria-live="polite" style="margin:6px 0 0">Your focus areas and chosen learning options are filled in for you.</p>
     </div>
     <h3 style="margin:18px 0 6px">Save or share your plan</h3>
     <div class="plan-actions">
@@ -561,7 +563,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
         <p class="hint" id="cal-msg"></p>
       </details>
     </div>
-    <div class="pnav"><button class="btn" data-pnav="back">← Back</button><button class="btn" data-pnav="start">Change what I’m developing</button></div>
+    <div class="pnav"><button class="btn" data-pnav="back">← Back</button><button class="btn" data-pnav="start">Change what I’m developing</button><button class="btn primary" data-fb="open">Give feedback on this tool</button></div>
     </div>
   </section>
 
@@ -3020,7 +3022,7 @@ function renderPlanSummary() {
 }
 
 // ---------- Pilot settings ----------
-const PILOT = { feedbackTo: '', name: 'engineering learning pathway pilot' }; // set feedbackTo to the pilot inbox
+const PILOT = { feedbackTo: 'martin.pratchett@engineeringnz.org', name: 'engineering learning pathway pilot' }; // set feedbackTo to the pilot inbox
 let U = {}; try { U = JSON.parse(localStorage.getItem('cpeng-usage') || '{}') || {}; } catch (_) { U = {}; }
 function bump(k) { U[k] = (U[k] || 0) + 1; U.last = new Date().toISOString(); if (!U.first) U.first = U.last; try { localStorage.setItem('cpeng-usage', JSON.stringify(U)); } catch (_) {} }
 bump('visits');
@@ -3138,6 +3140,157 @@ function renderShare() {
   }
 }
 
+// ---------- Learning record (Word), generated in the browser ----------
+// The docx library (MIT licence, js/docx-LICENSE.txt) is kept in this repository and loaded only when someone downloads a record.
+const DOCX_SRC = 'js/docx-9.8.1.iife.js';
+let docxLoading = null;
+function loadDocx() {
+  if (window.docx) return Promise.resolve(window.docx);
+  if (!docxLoading) docxLoading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = DOCX_SRC; sc.onload = () => window.docx ? ok(window.docx) : no(new Error('docx missing')); sc.onerror = () => { docxLoading = null; no(new Error('load failed')); }; document.head.appendChild(sc); });
+  return docxLoading;
+}
+function recordFoci() {
+  const y = plan.year, P = cur();
+  return planFoci(P).map(f => {
+    const opts = (P.res[f.id] || []).map(t => RES.find(q => q.t === t)).filter(Boolean);
+    let now = '', aim = '';
+    if (f.kind === 'el') { const r = rating(f.id, y), t = target(f.el, y); now = r ? PLAIN[r.l] : 'Not rated'; aim = `${PLAIN[t]}: ${LV[f.id][t]}`; }
+    else { const r = gpRating(f.mod, y); now = r ? GPL[r.l] : 'Not rated'; aim = Object.keys(f.p.exp).length ? `Expected level: ${GPL[tpExp(f.mod)]}` : ''; }
+    return { name: f.name, now, aim, opts };
+  });
+}
+function buildRecord(D) {
+  const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, AlignmentType, HeadingLevel, LevelFormat, PageBreak, Footer, PageNumber, ExternalHyperlink } = D;
+  const FONT = 'Arial', W = 9638, INK = '1F2A30', TEAL = '1D5F74', SHADE = 'E8F0F2', LINE = 'B8C4CA', LEFT = 2900;
+  const clean = t => String(t == null ? '' : t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const br = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: br, bottom: br, left: br, right: br };
+  const tr = (text, o = {}) => new TextRun({ text: clean(text), font: FONT, size: o.size || 21, bold: o.bold, color: o.color || INK });
+  const para = (children, after = 80) => new Paragraph({ spacing: { after }, children: Array.isArray(children) ? children : [children] });
+  const p = (text, o = {}) => para(tr(text, o), o.after ?? 80);
+  const bullet = text => new Paragraph({ numbering: { reference: 'b', level: 0 }, spacing: { after: 40 }, children: [tr(text)] });
+  const num = (lead, text) => new Paragraph({ numbering: { reference: 'n', level: 0 }, spacing: { after: 60 }, children: [tr(lead, { bold: true }), tr(text)] });
+  const h1 = t => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(clean(t))] });
+  const h2 = t => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(clean(t))] });
+  const cellPad = { top: 80, bottom: 80, left: 110, right: 110 };
+  const row = (label, prompt, content) => new TableRow({ cantSplit: true, children: [
+    new TableCell({ borders, width: { size: LEFT, type: WidthType.DXA }, shading: { fill: SHADE, type: ShadingType.CLEAR, color: 'auto' }, margins: cellPad,
+      children: [new Paragraph({ spacing: { after: 30 }, children: [tr(label, { bold: true, size: 20 })] }), new Paragraph({ children: [tr(prompt, { size: 17, color: '4A5A62' })] })] }),
+    new TableCell({ borders, width: { size: W - LEFT, type: WidthType.DXA }, margins: cellPad,
+      children: content && content.length ? content : [new Paragraph({ spacing: { after: 120 }, children: [tr('')] }), new Paragraph({ spacing: { after: 120 }, children: [tr('')] })] }),
+  ] });
+  const stepHead = (n, t) => new TableRow({ cantSplit: true, children: [new TableCell({ borders, columnSpan: 2, width: { size: W, type: WidthType.DXA }, shading: { fill: TEAL, type: ShadingType.CLEAR, color: 'auto' }, margins: { top: 60, bottom: 60, left: 110, right: 110 },
+    children: [new Paragraph({ keepNext: true, children: [tr((n ? n + '  ' : '') + t, { bold: true, color: 'FFFFFF' })] })] })] });
+  const table = rows => new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [LEFT, W - LEFT], rows });
+  const filled = t => t ? [new Paragraph({ children: [tr(t)] })] : null;
+  const optList = opts => opts.length ? opts.map(r => new Paragraph({ spacing: { after: 60 }, children: [
+    new ExternalHyperlink({ link: r.u, children: [new TextRun({ text: clean(r.t), font: FONT, size: 20, color: '1D5F74', underline: {} })] }), tr(` · ${r.by}`, { size: 20 })] })) : null;
+
+  const focusRecord = (i, f) => [h2(f ? `Focus area ${i}: ${f.name}` : `Focus area ${i}`), table([
+    row('Focus area', 'The competence element or topic.', filled(f && f.name)),
+    row('Where I am now and my aim', 'Your current level and the level you are aiming for this year.', f ? [new Paragraph({ spacing: { after: 40 }, children: [tr('Now: ', { bold: true }), tr(f.now)] }), ...(f.aim ? [new Paragraph({ children: [tr('Aim: ', { bold: true }), tr(f.aim)] })] : [])] : null),
+    stepHead(1, 'Plan'),
+    row('Learning options chosen', 'The courses, guidance or reading you picked in the Learning Pathway.', f && optList(f.opts)),
+    row('Agreed with my mentor', 'Time, cost and support agreed, and the target date.'),
+    row('Who will supervise or review', 'Name and role.'),
+    stepHead(2, 'Learn'),
+    row('What I studied', 'Title, date and CPD hours. Keep this in your CPD log too.'),
+    row('Key points', 'What you need to remember and apply.'),
+    stepHead(3, 'Apply'),
+    row('Project or task', 'Where you used it. Keep within your bounds of competence.'),
+    row('My role and decision', 'What you did yourself, and the engineering decision you personally made.'),
+    stepHead(4, 'Verify'),
+    row('My expected answer', 'Before analysing, what did you expect? Hand calculation, bounding case or known solution.'),
+    row('How I checked the result', 'If you used a computer model: did it reproduce your expected answer? How sensitive is it to your key assumptions? How does it compare with test or field data?'),
+    row('What surprised me', 'Any result you did not expect, and how you found out why before relying on it.'),
+    stepHead(5, 'Review'),
+    row('Reviewed by and date', 'Name, role and date.'),
+    row('Comments and close-out', 'What the reviewer raised and how you resolved each point.'),
+    stepHead(6, 'Reflect'),
+    row('What I learned', 'What changed in how you work, and what you would do differently.'),
+    row('Next step', 'What you will develop next, and when you will discuss it with your mentor.'),
+    stepHead('', 'Evidence'),
+    row('Record reference or location', 'Where the supporting record is kept, for example a calculation package reference or project file. Check you have permission to use it.'),
+  ])];
+
+  const F = recordFoci(), P = cur();
+  const yearLabel = plan.year === 6 && plan.exp ? `Year 6+ (${EXPN[plan.exp]})` : `Year ${plan.year}`;
+  const fields = [...FSEL].map(fplan).join(', ') + (SSEL.size ? ` (${secLabel()})` : '');
+  const sections = (F.length ? F : [null, null, null, null]).flatMap((f, i, a) => [...focusRecord(i + 1, f), ...(i < a.length - 1 ? [new Paragraph({ children: [new PageBreak()] })] : [])]);
+  const logHead = new TableRow({ tableHeader: true, children: ['Date', 'What we discussed, and what we agreed'].map((t, i) => new TableCell({ borders, width: { size: i ? W - LEFT : LEFT, type: WidthType.DXA }, shading: { fill: TEAL, type: ShadingType.CLEAR, color: 'auto' }, margins: cellPad, children: [new Paragraph({ children: [tr(t, { bold: true, size: 20, color: 'FFFFFF' })] })] })) });
+  const logRows = Array.from({ length: 8 }, () => new TableRow({ height: { value: 700, rule: 'atLeast' }, children: [LEFT, W - LEFT].map(w => new TableCell({ borders, width: { size: w, type: WidthType.DXA }, children: [new Paragraph('')] })) }));
+
+  return new Document({
+    creator: 'Engineering Learning Pathway', title: 'Learning record',
+    styles: {
+      default: { document: { run: { font: FONT, size: 21, color: INK } } },
+      paragraphStyles: [
+        { id: 'Title', name: 'Title', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 40, bold: true, color: INK }, paragraph: { spacing: { before: 0, after: 120 }, keepNext: true } },
+        { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 30, bold: true, color: INK }, paragraph: { spacing: { before: 240, after: 120 }, keepNext: true, outlineLevel: 0 } },
+        { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 25, bold: true, color: TEAL }, paragraph: { spacing: { before: 240, after: 100 }, keepNext: true, outlineLevel: 1 } },
+      ],
+    },
+    numbering: { config: [
+      { reference: 'b', levels: [{ level: 0, format: LevelFormat.BULLET, text: '•', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 500, hanging: 260 } } } }] },
+      { reference: 'n', levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 500, hanging: 320 } } } }] },
+    ] },
+    sections: [{
+      properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Learning record · page ', font: FONT, size: 16, color: '6B7B83' }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16, color: '6B7B83' })] })] }) },
+      children: [
+        new Paragraph({ style: 'Title', children: [new TextRun('Learning record')] }),
+        p('Use this record to turn your development plan into learning you can show. Complete one focus area for each element or topic in your plan.', { after: 160 }),
+        para([tr('Name: ', { bold: true }), tr('______________________________')], 60),
+        para([tr('Year since graduating: ', { bold: true }), tr(yearLabel)], 60),
+        para([tr('Practice fields: ', { bold: true }), tr(fields || '______________________________')], 60),
+        para([tr('Mentor: ', { bold: true }), tr((plan.mentor && plan.mentor.name) || '______________________________')], 60),
+        para([tr('Plan period: ', { bold: true }), tr('from ____________ to ____________')], 60),
+        ...(P.goal ? [para([tr('My goal for the next 12 months: ', { bold: true }), tr(P.goal)], 60)] : []),
+        new Paragraph({ spacing: { after: 120 }, children: [] }),
+        h1('How to use this record'),
+        p('Each focus area follows the same six-step learning cycle:'),
+        num('Plan. ', 'Record the options you chose, and agree time, cost and support with your mentor.'),
+        num('Learn. ', 'Do the course or reading, and note the key points.'),
+        num('Apply. ', 'Use it on real work, and record the decision you personally made.'),
+        num('Verify. ', 'Check your result against what you expected before you rely on it.'),
+        num('Review. ', 'Have someone experienced review the work, and close out their comments.'),
+        num('Reflect. ', 'Note what you learned and what you will develop next.'),
+        h2('Verify before you rely on a computer model'),
+        p('This applies in every discipline and at every stage of your career. A model is only as good as your idea of the answer it should give.'),
+        bullet('Predict the answer first, with a hand calculation, a simple bounding case or a known solution.'),
+        bullet('Check the model reproduces that answer.'),
+        bullet('Test how sensitive the result is to your key assumptions.'),
+        bullet('Compare with test or field data where you have it.'),
+        bullet('If the output surprises you, find out why before you use it.'),
+        h2('Keep in mind'),
+        bullet('This record organises your evidence. It does not by itself show that you meet the competence standard.'),
+        bullet('Record what you did yourself, not what the team did.'),
+        bullet('Keep client and employer information confidential. Reference where the record is kept rather than copying it here.'),
+        new Paragraph({ children: [new PageBreak()] }),
+        ...sections,
+        new Paragraph({ children: [new PageBreak()] }),
+        h1('Mentor discussions'),
+        p('Record each discussion: what you reviewed, what you agreed, and any change to your plan.'),
+        new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [LEFT, W - LEFT], rows: [logHead, ...logRows] }),
+      ],
+    }],
+  });
+}
+async function downloadRecord(btn) {
+  const msg = $('rec-msg'), old = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Preparing…'; if (msg) msg.textContent = '';
+  try {
+    const D = await loadDocx();
+    const blob = await D.Packer.toBlob(buildRecord(D));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `learning-record-year-${plan.year}.docx`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    if (msg) msg.textContent = 'Downloaded. Open it in Word and fill it in as you go.';
+    if (typeof bump === 'function') bump('record');
+  } catch (err) {
+    if (msg) msg.innerHTML = 'Couldn’t build your personalised record. <a href="learning-record-template.docx" download>Download the blank template instead</a>.';
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-rec]'); if (b) { e.preventDefault(); downloadRecord(b); } });
+
 // ---------- Feedback ----------
 const FBQ = [
   ['use','How useful is this for planning your path to CPEng?',5,'Not useful','Very useful'],
@@ -3146,12 +3299,12 @@ const FBQ = [
   ['again','Would you use it again next year?',0,['Yes','Maybe','No']],
   ['mentor','Would you share your plan with a mentor or manager?',0,['Yes','Maybe','No']]
 ];
-const FBP = ['Guided set-up','Gap list','Grouped options','Evidence log','Email to mentor','Outlook reminders','Resource library'];
+const FBP = ['Guided set-up','Rating myself','Choosing what to develop','One page per focus','Learning options','Learning record (Word)','Email to mentor','Resource library'];
 const FB = { a:{}, parts:new Set(), text:'', role:'' };
 function fbBody() {
   const y = plan.year, P = cur();
   const lines = FBQ.map(q => `${q[1]} ${FB.a[q[0]] != null ? FB.a[q[0]] + (q[2] ? ` / ${q[2]}` : '') : '(no answer)'}`);
-  const gaps = EL.filter(e => gapAt(e, y) > 0).length, opts = new Set(EL.flatMap(e => P.sel[e.id] ? (P.res[e.id] || []) : [])).size;
+  const gaps = EL.filter(e => gapAt(e, y) > 0).length, opts = new Set(planFoci(P).flatMap(f => P.res[f.id] || [])).size;
   const nev = EL.reduce((n, e) => n + (plan.ev[e.id] || []).length, 0), rated = EL.filter(e => rating(e.id, y)).length;
   const data = ['FB1', `y=${y}`, `fields=${[...FSEL].join(';')}`, `sectors=${[...SSEL].join(';')}`, `roles=${[...RSEL].join(';')}`, ...FBQ.map(q => `${q[0]}=${FB.a[q[0]] ?? ''}`), `parts=${[...FB.parts].join(';')}`,
     `setup=${setupDone ? 1 : 0}`, `rated=${rated}`, `gaps=${gaps}`, `focus=${EL.filter(e => P.sel[e.id]).length}`, `options=${opts}`, `evidence=${nev}`,
@@ -3162,7 +3315,7 @@ function renderFeedback() {
   const el = $('feedback'); if (el.hidden) return;
   const body = fbBody(), to = PILOT.feedbackTo, subj = 'Feedback: engineering learning pathway pilot';
   el.innerHTML = `<div class="wzhead"><h2 id="fb-h">Your feedback</h2><button class="linkbtn" data-fb="close">Close</button></div>
-    <p class="hint" style="margin:0">Six quick questions. We don’t collect your name; the email comes from your own account, so we will see your address. Answers are used only to improve this tool.</p>
+    <p class="hint" style="margin:0">Six quick questions. Your answers go by email to Martin Pratchett, who runs this pilot. We don’t collect your name, but the email comes from your own account, so he will see your address. Answers are used only to improve this tool.</p>
     ${FBQ.map(q => `<div class="fbq"><b>${esc(q[1])}</b><div class="scale">${q[2] ? Array.from({ length: q[2] }, (_, i) => i + 1).map(v => `<button data-fbq="${q[0]}:${v}" aria-pressed="${FB.a[q[0]] == v}">${v}</button>`).join('') + `<small><span>${esc(q[3])}</span><span>${esc(q[4])}</span></small>` : q[3].map(v => `<button data-fbq="${q[0]}:${v}" aria-pressed="${FB.a[q[0]] === v}">${v}</button>`).join('')}</div></div>`).join('')}
     <div class="fbq"><b>Which parts helped most? Pick any.</b><div class="scale parts">${FBP.map(v => `<button data-fbp="${esc(v)}" aria-pressed="${FB.parts.has(v)}">${esc(v)}</button>`).join('')}</div></div>
     <label class="f">What would make it better?<textarea id="fb-text" placeholder="Anything missing, confusing or that you’d change">${esc(FB.text)}</textarea></label>
