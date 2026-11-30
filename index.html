@@ -2220,7 +2220,7 @@ const secOk = r => !r.sec || ![...SSEL].some(x => !isMs(x)) || r.sec.some(x => S
 const msecOk = r => !r.msec || ![...SSEL].some(isMs) || r.msec.some(x => SSEL.has(x)) || r.f.some(x => x !== 'Mechanical' && FSEL.has(x));
 const fieldOk = r => !r.f || (r.f.some(x => FSEL.has(x)) && secOk(r) && msecOk(r));
 const fname = f => f;
-const fplan = f => TPW.some(p => p.f === f) ? f + ' (learning pathway)' : f;
+const fplan = f => TPW.some(p => p.f === f && !p.reg) ? f + ' (learning pathway)' : f;
 const LVL = {A:'Aware', P:'Practise', C:'Complex'};
 function gpBox() { return `<div class="sectorbox"><h4>General Practice</h4><p class="hint" style="margin:0">A learning pathway for engineers who take responsibility for whole projects across fields, based on the EGP General Practice Body of Knowledge and Skills (v0.5). Resources are grouped by topic and tagged with the depth the draft expects: <b>Aware</b> (enough to brief a specialist and read their advice), <b>Practise</b> (routine work to standards, knowing the limits) or <b>Complex</b> (your home field only). Pick your home field too, such as Structural or Civil. Learning from these resources does not by itself make work in an adjacent field within your competence: use the <a href="https://www.engineeringnz.org/documents/1063/Bounds_of_competence.pdf" target="_blank" rel="noopener">bounds of competence</a> test and the geotechnical input flowchart.</p>${FSEL.size === 1 ? `<p class="nudge" role="status" style="margin:8px 0 0">You have picked General Practice only. Add your home field, such as Structural or Civil, so your technical resources and CPD hours are right. Not sure yet? Carry on and add it later.</p>` : ''}</div>`; }
 function rsBox() { return `<div class="sectorbox"><h4>Recreation Safety</h4><p class="hint" style="margin:0">A learning pathway for engineers who examine, design and inspect amusement devices and other recreation equipment, based on the draft Recreation Safety Engineering Body of Knowledge and Skills (v0.11, still under review). The work is safety critical and niche: the public, often children, rely entirely on the equipment. Resources are grouped by topic and tagged <b>Aware</b>, <b>Practise</b> or <b>Complex</b>; the draft expects <b>Complex</b> in mechanical and structural integrity and whole-system hazard analysis. Human factors run through the pathway: design for people as they are, not as the rules say. Learning from these resources does not make a device family part of your competence: get peer review from an engineer experienced in it.</p>${!FSEL.has('Mechanical') ? `<p class="nudge" role="status" style="margin:8px 0 0">Certificates of examination must be issued by a CPEng with a mechanical engineering qualification. Add Mechanical as your home field so your technical resources are right.</p>` : ''}</div>`; }
@@ -2726,6 +2726,11 @@ const RST = [
 const RSX = { 'rs-mech':'C', 'rs-struct':'C', 'rs-hazard':'C', 'rs-dynamics':'C', 'rs-exam':'C', 'rs-classify':'C', 'rs-install':'A', 'rs-ropeways':'A', 'rs-aquatic':'A', 'rs-playgrounds':'A', 'rs-adventure':'A', 'rs-incidents':'P' };
 const TPW = [
   { f:'General Practice', key:'gm', M:GPM, T:GPT, lab:'General practice', exp:{}, cx:'I handle complex work on this (home field only).', cxs:'your home field only', src:'the draft BoKS' },
+  { f:'Geotechnical', key:'gt', M:GTN, T:[
+      { name:'Ground and hazards', ids:['model','eq'] },
+      { name:'Design', ids:['found','slope'] },
+      { name:'Delivery and practice', ids:['constr','practice','dams'] } ],
+    lab:'Geotechnical', reg:true, exp:{ model:'C', eq:'C', found:'C', slope:'C', constr:'P', practice:'P', dams:'A' }, cx:'I handle complex work on this and take responsibility for the outcome.', cxs:'complex work, taking responsibility', src:'the NZGS Body of Knowledge and Skills (2019)' },
   { f:'Recreation Safety', key:'rm', M:RSM, T:RST, lab:'Recreation safety', exp:RSX, cx:'I handle complex work on this and take responsibility for the outcome.', cxs:'complex work, taking responsibility', src:'the draft RSE BoKS' },
 ];
 const tpOn = () => TPW.filter(p => FSEL.has(p.f));
@@ -2743,11 +2748,11 @@ function renderGPNeeds() {
   if (!gpOn()) { box.innerHTML = ''; return; }
   const y = plan.year;
   box.innerHTML = tpOn().map((p, pi) => {
-    const all = p.T.flatMap(g => g.ids), nr = all.filter(m => gpRating(m, y)).length, pr = all.filter(m => gpPriority(m, y)), rs = p.f === 'Recreation Safety';
+    const all = p.T.flatMap(g => g.ids), nr = all.filter(m => gpRating(m, y)).length, pr = all.filter(m => gpPriority(m, y)), rs = p.f === 'Recreation Safety', ex = Object.keys(p.exp).length > 0;
     return `<h3 style="margin:16px 0 4px">${esc(p.f)} topics</h3>
-    <p class="hint" style="margin:0 0 8px">Rate the topics your work involves. <b>Aware</b>: you can brief a specialist and read their advice. <b>Practise</b>: routine work to standards. <b>Complex</b>: ${esc(p.cxs)}. ${rs ? 'Topics rated below the level the draft BoKS expects are flagged as priorities.' : 'Topics in your work rated “Not yet” or “Aware” are flagged as priorities in your plan.'} ${nr} of ${all.length} rated.</p>
+    <p class="hint" style="margin:0 0 8px">Rate the topics your work involves. <b>Aware</b>: you can brief a specialist and read their advice. <b>Practise</b>: routine work to standards. <b>Complex</b>: ${esc(p.cxs)}. ${ex ? `Topics rated below the level ${esc(p.src)} expects are flagged as priorities.` : 'Topics in your work rated “Not yet” or “Aware” are flagged as priorities in your plan.'} ${nr} of ${all.length} rated.</p>
     ${pr.length ? `<p class="gapbox" style="margin:0 0 8px"><b>Priority topics:</b> ${pr.map(m => esc(p.M[m])).join('; ')}</p>` : ''}
-    ${p.T.map((g, gi) => { const n = g.ids.filter(m => gpRating(m, y)).length, gk = pi + ':' + gi; return `<details class="gprate" ${WZ.gpo === gk ? 'open' : ''} data-gpg="${gk}"><summary>${esc(g.name)} <small>${n} of ${g.ids.length} rated</small></summary>${g.ids.map(m => { const r = gpRating(m, y), cur = ((plan.gy || {})[y] || {})[m] || ''; return `<div class="gprow"><div><b>${esc(p.M[m])}</b>${rs ? ` <small class="hint">· BoKS expects ${GPL[tpExp(m)]}</small>` : ''}${r && !cur ? ` <small class="hint">(from Year ${r.from})</small>` : ''}</div><div class="gpseg" role="group" aria-label="Rate ${esc(p.M[m])}">${['X','N','A','P','C'].map(l => `<button data-gpr="${m}:${l}" aria-pressed="${r ? r.l === l : false}" title="${esc(l === 'C' ? p.cx : GPLD[l])}">${GPL[l]}</button>`).join('')}</div></div>`; }).join('')}</details>`; }).join('')}`;
+    ${p.T.map((g, gi) => { const n = g.ids.filter(m => gpRating(m, y)).length, gk = pi + ':' + gi; return `<details class="gprate" ${WZ.gpo === gk ? 'open' : ''} data-gpg="${gk}"><summary>${esc(g.name)} <small>${n} of ${g.ids.length} rated</small></summary>${g.ids.map(m => { const r = gpRating(m, y), cur = ((plan.gy || {})[y] || {})[m] || ''; return `<div class="gprow"><div><b>${esc(p.M[m])}</b>${ex ? ` <small class="hint">· expected: ${GPL[tpExp(m)]}</small>` : ''}${r && !cur ? ` <small class="hint">(from Year ${r.from})</small>` : ''}</div><div class="gpseg" role="group" aria-label="Rate ${esc(p.M[m])}">${['X','N','A','P','C'].map(l => `<button data-gpr="${m}:${l}" aria-pressed="${r ? r.l === l : false}" title="${esc(l === 'C' ? p.cx : GPLD[l])}">${GPL[l]}</button>`).join('')}</div></div>`; }).join('')}</details>`; }).join('')}`;
   }).join('');
 }
 function gpItems(P) { return Object.keys(P.sel).filter(k => k.startsWith('gp-') && P.sel[k]).map(k => { const m = k.slice(3), p = tpOf(m); return p && FSEL.has(p.f) ? { id:k, mod:m, p, name:p.lab + ': ' + p.M[m] } : null; }).filter(Boolean); }
@@ -2768,9 +2773,9 @@ function evBlock(id, looksFor) {
 function gpPlanHTML(y, P) {
   const all = gpItems(P);
   return tpOn().map(p => {
-    const sel = all.filter(x => x.p === p), n = sel.length, ids = p.T.flatMap(g => g.ids), rs = p.f === 'Recreation Safety';
+    const sel = all.filter(x => x.p === p), n = sel.length, ids = p.T.flatMap(g => g.ids), rs = p.f === 'Recreation Safety', ex = Object.keys(p.exp).length > 0;
     let h = `<h3 class="planh">${esc(p.f)} topics for Year ${y}</h3>
-    <p class="hint" style="margin:0 0 8px">Plan ${esc(p.f)} by topic. Pick the two or three topics your projects will involve this year; your professional elements are planned below. Each topic lists NZ guidance first, tagged with the depth ${esc(p.src)} expects.${rs ? ' Human factors and hazard analysis apply to every device: revisit them each year.' : ''}</p>
+    <p class="hint" style="margin:0 0 8px">${p.reg ? 'Plan your geotechnical work by topic. The NZGS Body of Knowledge expects you to handle complex slope, foundation, retaining wall and excavation work, including under seismic load. Pick the two or three topics' : `Plan ${esc(p.f)} by topic. Pick the two or three topics`} your projects will involve this year; your professional elements are planned below. Each topic lists NZ guidance first, tagged with the depth ${esc(p.src)} expects.${rs ? ' Human factors and hazard analysis apply to every device: revisit them each year.' : ''}</p>
     <div class="gptopics">${p.T.map(g => `<div><h4>${esc(g.name)}</h4><div class="gpchips">${g.ids.map(m => `<button data-gpt="${m}" aria-pressed="${!!P.sel['gp-' + m]}">${esc(p.M[m])}${gpPriority(m, y) ? ' <span class="prio">Priority</span>' : gpRating(m, y) ? ` <span class="gprl">${GPL[gpRating(m, y).l]}</span>` : ''}</button>`).join('')}</div></div>`).join('')}</div>
     ${(() => { const pr = ids.filter(m => gpPriority(m, y)); return pr.length && !n ? `<p style="margin:8px 0 0"><button class="btn small" data-gpprio="${esc(p.f)}">Pick my top ${Math.min(3, pr.length)} priority topic${pr.length > 1 ? 's' : ''}</button></p>` : !ids.some(m => gpRating(m, y)) ? '<p class="hint" style="margin:8px 0 0">Rate your topics in <a href="#view-needs">My needs</a> to see your priorities here.</p>' : ''; })()}
     ${n > 3 ? `<p class="nudge" style="margin:8px 0 0">${n} topics picked. Two or three a year is plenty alongside project work; finish these before adding more.</p>` : n ? '' : '<p class="hint" style="margin:8px 0 0">No topics picked yet.</p>'}`;
@@ -2778,7 +2783,7 @@ function gpPlanHTML(y, P) {
       const list = rankPick(RES.filter(r => r[p.key] === mod)), chosen = new Set(P.res[id] || []);
       const first = list.filter((r, i) => i < 3 || chosen.has(r.t)), rest = list.filter(r => !first.includes(r));
       const gr = gpRating(mod, y);
-      h += `<div class="gpcard"><div class="gpcard-h"><h4>${esc(p.M[mod])}${gr ? ` <small class="hint">· now: ${GPL[gr.l]}</small>` : ''}${rs ? ` <small class="hint">· BoKS expects ${GPL[tpExp(mod)]}</small>` : ''}</h4><button class="linkbtn" data-gpt="${mod}" aria-label="Remove topic ${esc(p.M[mod])}">Remove topic</button></div><div class="plan-exp">
+      h += `<div class="gpcard"><div class="gpcard-h"><h4>${esc(p.M[mod])}${gr ? ` <small class="hint">· now: ${GPL[gr.l]}</small>` : ''}${ex ? ` <small class="hint">· expected: ${GPL[tpExp(mod)]}</small>` : ''}</h4><button class="linkbtn" data-gpt="${mod}" aria-label="Remove topic ${esc(p.M[mod])}">Remove topic</button></div><div class="plan-exp">
       <div>${stageBar(id, P)}<h4>How I will build it</h4>
         <textarea data-how="${id}" placeholder="${rs ? 'Device or project; who will peer review your work; by when' : 'Project or task; who will review your work; by when'}">${esc(P.how[id] || '')}</textarea>
         <h4 style="margin-top:10px">Other training or support needed</h4>
@@ -2806,7 +2811,7 @@ function rowHTML(el, y, P) {
   if (RO === el.id) h += `<div class="plan-exp one">${chooser(el.id, false)}</div>`;
   if (P.sel[el.id]) {
     const nl = nextLv(r ? r.l : 'N'), chosen = new Set(P.res[el.id] || []);
-    const noGP = r => !tpOn().some(p => r[p.key]), now = resFor_el_year(el.id, y).filter(noGP), old = earlierRes(el.id, y).filter(noGP);
+    const noGP = r => !tpOn().some(p => r[p.key] && p.T.some(g => g.ids.includes(r[p.key]))), now = resFor_el_year(el.id, y).filter(noGP), old = earlierRes(el.id, y).filter(noGP);
     const catchup = gp > 0 && old.length ? `<details class="catch"><summary>Catch-up options from earlier years</summary><div style="margin-top:6px">${optionGroups(el.id, old, chosen, true)}</div></details>` : '';
     const ev = plan.ev[el.id] || [];
     h += `<div class="plan-exp">
