@@ -386,6 +386,7 @@ details.rowgroup > summary { cursor: pointer; font-weight: 600; font-size: 14px;
 
 /* Pilot, search, sharing, feedback */
 .pilot button { margin-left: auto; }
+.fbsum { font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; }
 .pilot { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-size: 14px; }
 .pilot b { color: var(--accent); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
 .pilot span { flex: 1 1 300px; }
@@ -3022,7 +3023,7 @@ function renderPlanSummary() {
 }
 
 // ---------- Pilot settings ----------
-const PILOT = { feedbackTo: 'martin.pratchett@engineeringnz.org', name: 'engineering learning pathway pilot' }; // set feedbackTo to the pilot inbox
+const PILOT = { form: 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=8xp9pa_dAkybkZ8oQy7MH7c1bl3as2hKh6NidZkauIRUNTFWUENaRFRDNFZGVEJDWDFaWlhaMUZEMi4u', name: 'engineering learning pathway pilot' }; // Microsoft Form in the Engineering NZ tenant
 let U = {}; try { U = JSON.parse(localStorage.getItem('cpeng-usage') || '{}') || {}; } catch (_) { U = {}; }
 function bump(k) { U[k] = (U[k] || 0) + 1; U.last = new Date().toISOString(); if (!U.first) U.first = U.last; try { localStorage.setItem('cpeng-usage', JSON.stringify(U)); } catch (_) {} }
 bump('visits');
@@ -3311,16 +3312,18 @@ function fbBody() {
     `mail=${U.mail || 0}`, `rem=${U.rem || 0}`, `save=${U.save || 0}`, `print=${U.print || 0}`, `visits=${U.visits || 0}`].join('|');
   return `Feedback on the ${PILOT.name}\n\n${lines.join('\n')}\nMost helpful: ${[...FB.parts].join(', ') || '(none chosen)'}\nWhat would make it better: ${FB.text || '(blank)'}\n\nWhat I did in the tool (no personal details): pathway year ${y}; ${rated} of 12 elements rated; ${gaps} gaps; ${opts} options chosen; ${nev} evidence entries; set-up ${setupDone ? 'completed' : 'not completed'}.\n\n${data}`;
 }
+function fbSummary() {
+  const y = plan.year, P = cur(), foci = planFoci(P), opts = new Set(foci.flatMap(f => P.res[f.id] || [])).size;
+  return `Year ${y}${plan.exp ? ' (' + EXPN[plan.exp] + ')' : ''}; fields: ${[...FSEL].join(', ') || 'none'}${SSEL.size ? ' (' + secLabel() + ')' : ''}; roles: ${[...RSEL].map(r => ROLEN[r]).join(', ') || 'none'}. Set-up ${setupDone ? 'completed' : 'not completed'}; ${EL.filter(e => rating(e.id, y)).length} of 12 elements rated; ${EL.filter(e => gapAt(e, y) > 0).length} gaps; ${foci.length} focus areas; ${opts} learning options chosen; record downloaded ${U.record || 0}; plan saved ${U.save || 0}; visits ${U.visits || 0}.`;
+}
 function renderFeedback() {
   const el = $('feedback'); if (el.hidden) return;
-  const body = fbBody(), to = PILOT.feedbackTo, subj = 'Feedback: engineering learning pathway pilot';
   el.innerHTML = `<div class="wzhead"><h2 id="fb-h">Your feedback</h2><button class="linkbtn" data-fb="close">Close</button></div>
-    <p class="hint" style="margin:0">Six quick questions. Your answers go by email to Martin Pratchett, who runs this pilot. We don’t collect your name, but the email comes from your own account, so he will see your address. Answers are used only to improve this tool.</p>
-    ${FBQ.map(q => `<div class="fbq"><b>${esc(q[1])}</b><div class="scale">${q[2] ? Array.from({ length: q[2] }, (_, i) => i + 1).map(v => `<button data-fbq="${q[0]}:${v}" aria-pressed="${FB.a[q[0]] == v}">${v}</button>`).join('') + `<small><span>${esc(q[3])}</span><span>${esc(q[4])}</span></small>` : q[3].map(v => `<button data-fbq="${q[0]}:${v}" aria-pressed="${FB.a[q[0]] === v}">${v}</button>`).join('')}</div></div>`).join('')}
-    <div class="fbq"><b>Which parts helped most? Pick any.</b><div class="scale parts">${FBP.map(v => `<button data-fbp="${esc(v)}" aria-pressed="${FB.parts.has(v)}">${esc(v)}</button>`).join('')}</div></div>
-    <label class="f">What would make it better?<textarea id="fb-text" placeholder="Anything missing, confusing or that you’d change">${esc(FB.text)}</textarea></label>
-    <div class="btnrow"><a class="btn primary" target="_blank" rel="noopener" data-u="fbsend" href="mailto:${enc(to)}?subject=${enc(subj)}&body=${enc(body)}">Send by email</a><a class="btn" target="_blank" rel="noopener" data-u="fbsend" href="https://outlook.office.com/mail/deeplink/compose?to=${enc(to)}&subject=${enc(subj)}&body=${enc(body)}">Outlook on the web</a><button class="btn" data-fb="copy">Copy feedback</button></div>
-    <p class="hint" id="fb-msg" style="margin:0">${to ? '' : 'Pilot inbox not set yet: add the address before sending.'}</p>`;
+    <p style="margin:0 0 8px">Nine short questions in a Microsoft Form. It’s anonymous: you don’t sign in and we don’t record your name. Answers are used only to improve this tool.</p>
+    <p class="hint" style="margin:0 0 10px">The last question asks what you did in the tool. Copy this summary first and paste it in (no personal details):</p>
+    <p class="fbsum">${esc(fbSummary())}</p>
+    <div class="btnrow"><button class="btn" data-fb="copy">Copy my summary</button><a class="btn primary" target="_blank" rel="noopener" data-u="fbsend" href="${esc(PILOT.form)}">Open the feedback form</a></div>
+    <p class="hint" id="fb-msg" role="status" style="margin:6px 0 0"></p>`;
 }
 
 // ---------- Top search ----------
@@ -3342,16 +3345,11 @@ document.addEventListener('click', async e => {
   const d = f.dataset;
   if (d.fb === 'open') { $('feedback').hidden = false; renderFeedback(); $('feedback').scrollIntoView({behavior:'smooth'}); return; }
   if (d.fb === 'close') { $('feedback').hidden = true; return; }
-  if (d.fb === 'copy') { try { await navigator.clipboard.writeText(fbBody()); $('fb-msg').textContent = 'Copied. Paste it into an email.'; bump('fb'); } catch (_) { $('fb-msg').textContent = 'Copy is blocked here.'; } return; }
+  if (d.fb === 'copy') { try { await navigator.clipboard.writeText(fbSummary()); $('fb-msg').textContent = 'Copied. Paste it into the last question of the form.'; } catch (_) { $('fb-msg').textContent = 'Copy is blocked here.'; } return; }
   if (d.fbq) { const [k, v] = d.fbq.split(':'); FB.a[k] = isNaN(v) ? v : Number(v); renderFeedback(); return; }
   if (d.fbp) { FB.parts.has(d.fbp) ? FB.parts.delete(d.fbp) : FB.parts.add(d.fbp); renderFeedback(); return; }
 });
-$('feedback').addEventListener('input', e => {
-  if (e.target.id !== 'fb-text') return;
-  FB.text = e.target.value;
-  const body = enc(fbBody()), to = enc(PILOT.feedbackTo), subj = enc('Feedback: engineering learning pathway pilot'), a = $('feedback').querySelectorAll('[data-u="fbsend"]');
-  a[0].href = `mailto:${to}?subject=${subj}&body=${body}`; a[1].href = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${subj}&body=${body}`;
-});
+
 
 function setRating(id, l) {
   const y = plan.year; plan.ry[y] = plan.ry[y] || {};
