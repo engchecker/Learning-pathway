@@ -354,6 +354,18 @@ body.wz-open .totop { display: none; }
 .ratebtn small { color: var(--muted); }
 .ratebtn[aria-expanded="true"] { border-color: var(--accent); }
 .planh { margin: 14px 0 0; }
+#plan-end { display: none; } body[data-planpg="end"] #plan-end { display: block; }
+body[data-planpg="focus"] #plan-top, body[data-planpg="end"] #plan-top { display: none; }
+.pnav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pnav .btn.primary { margin-left: auto; }
+.sharegrid details.sharebox { align-self: start; }
+.pgcount { font-size: 13px; color: var(--muted); margin: 2px 0 6px; }
+.focusrow { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.focusrow input { margin-top: 4px; }
+.focusrow small { display: block; color: var(--muted); }
+.tplbox { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.tplbox h3 { margin: 0 0 6px; } .tplbox p { margin: 0 0 8px; font-size: 14px; }
+.mvvline { font-size: 13.5px; }
 details.rowgroup { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 details.rowgroup > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent); padding: 4px 0; }
 .evl { display: block; font-size: 12.5px; color: var(--muted); } .evl input { display: block; width: 100%; margin-top: 2px; color: var(--ink); }
@@ -469,7 +481,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     <button data-view="needs"><b>2</b>My needs</button>
     <button data-view="profile"><b>3</b>Fields and role</button>
     <button data-view="library"><b>4</b>Library</button>
-    <span class="progress" id="progress"></span>
   </nav>
 
   <div class="topsearch"><input type="search" id="topq" placeholder="Search all resources: courses, webinars, guidance" aria-label="Search all resources"><span class="hint" id="topq-msg"></span></div>
@@ -501,8 +512,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   </section>
 
   <section class="card plan" id="plan" data-v="plan">
+    <div id="plan-top">
     <h2>My 12-month development plan</h2>
-    <p class="hint" style="margin:4px 0 0">Your gaps for the year come first. Tick “Develop this” to see options grouped by topic and to log evidence. Ratings carry forward until you change them. Saved in this browser; use “Save plan file” to move it to another device.</p>
+    <p class="hint" style="margin:4px 0 0">Choose what to develop this year, then plan each one, a page at a time. At the end you can save your plan and download a learning record to fill in as you go.</p>
     <div class="plan-head">
       <label>Year since graduating
         <select id="plan-year"></select>
@@ -512,13 +524,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
       </label>
     </div>
     <p class="profline" id="prof-line"></p>
-    <div class="planbar" id="plan-bar" role="status"></div>
-    <div class="mvv"><b>Every year, in every field: verify a computer model before you rely on it</b> A model is only as good as your idea of the answer it should give. Predict the result first with a hand calculation, a bounding case or a known solution; check the model reproduces it; test the sensitivity to your key assumptions; and compare with test or field data where you can. If the output surprises you, find out why before you use it. <button class="linkbtn" data-mvv="1">Resources on model verification</button></div>
+    </div>
     <div id="plan-body"></div>
     <p class="warn" id="plan-warn"></p>
+    <div id="plan-end">
+    <div class="summary" id="plan-summary"></div>
+    <div class="tplbox">
+      <h3>Record your learning as you go</h3>
+      <p>Download the learning record and complete one section for each focus in your plan. It takes you through the learning cycle: plan, learn, apply, verify, review and reflect. Agree time, cost and support with your mentor.</p>
+      <p class="mvvline"><b>Verify before you rely on a computer model.</b> In every field and at every stage, predict the answer first and check the model reproduces it. The record prompts you for this. <button class="linkbtn" data-mvv="1">Resources on model verification</button></p>
+      <a class="btn primary" href="learning-record-template.docx" download>Download learning record (Word)</a>
+    </div>
+    <h3 style="margin:18px 0 6px">Save or share your plan</h3>
     <div class="plan-actions">
-      <button class="btn" data-act="suggest">Tick elements below target</button>
-      <button class="btn primary" data-act="print">Print or save as PDF</button>
+      <button class="btn" data-act="print">Print or save as PDF</button>
       <button class="btn" data-act="copy">Copy plan as text</button>
       <button class="btn" data-act="save">Save plan file (.json)</button>
       <button class="btn" data-act="open">Open plan file</button>
@@ -534,16 +553,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
         <div class="btnrow"><a class="btn primary" id="mail-app" target="_blank" rel="noopener" data-u="mail">Email from my mail app</a><a class="btn" id="mail-owa" target="_blank" rel="noopener" data-u="mail">Outlook on the web</a><button class="btn" data-act="mailcopy">Copy email text</button></div>
         <p class="hint" id="mail-msg"></p>
       </div>
-      <div class="sharebox">
-        <h3>Reminders in Outlook</h3>
+      <details class="sharebox"><summary><b>Optional: review reminders in Outlook</b></summary>
         <div class="remrow"><label>Review my plan every<select id="r-freq"><option value="1">month</option><option value="3" selected>3 months</option><option value="6">6 months</option></select></label>
         <label>First review<input type="date" id="r-date"></label>
         <label>Time<input type="time" id="r-time" value="09:00"></label></div>
         <div class="btnrow"><button class="btn primary" data-act="ics">Download reminders for Outlook</button><a class="btn" id="cal-owa" target="_blank" rel="noopener" data-u="calweb">Add next review: Outlook on the web</a></div>
         <p class="hint" id="cal-msg"></p>
-      </div>
+      </details>
     </div>
-    <div class="summary" id="plan-summary"></div>
+    <div class="pnav"><button class="btn" data-pnav="back">← Back</button><button class="btn" data-pnav="start">Change what I’m developing</button></div>
+    </div>
   </section>
 
   <div class="main" data-v="needs">
@@ -2242,10 +2261,14 @@ const fplan = f => TPW.some(p => p.f === f && !p.reg) ? f + ' (learning pathway)
 const LVL = {A:'Aware', P:'Practise', C:'Complex'};
 function gpBox() { return `<div class="sectorbox"><h4>General Practice</h4><p class="hint" style="margin:0">A learning pathway for engineers who take responsibility for whole projects across fields, based on the EGP General Practice Body of Knowledge and Skills (v0.5). Resources are grouped by topic and tagged with the depth the draft expects: <b>Aware</b> (enough to brief a specialist and read their advice), <b>Practise</b> (routine work to standards, knowing the limits) or <b>Complex</b> (your home field only). Pick your home field too, such as Structural or Civil. Learning from these resources does not by itself make work in an adjacent field within your competence: use the <a href="https://www.engineeringnz.org/documents/1063/Bounds_of_competence.pdf" target="_blank" rel="noopener">bounds of competence</a> test and the geotechnical input flowchart.</p>${FSEL.size === 1 ? `<p class="nudge" role="status" style="margin:8px 0 0">You have picked General Practice only. Add your home field, such as Structural or Civil, so your technical resources and CPD hours are right. Not sure yet? Carry on and add it later.</p>` : ''}</div>`; }
 function rsBox() { return `<div class="sectorbox"><h4>Recreation Safety</h4><p class="hint" style="margin:0">A learning pathway for engineers who examine, design and inspect amusement devices and other recreation equipment, based on the draft Recreation Safety Engineering Body of Knowledge and Skills (v0.11, still under review). The work is safety critical and niche: the public, often children, rely entirely on the equipment. Resources are grouped by topic and tagged <b>Aware</b>, <b>Practise</b> or <b>Complex</b>; the draft expects <b>Complex</b> in mechanical and structural integrity and whole-system hazard analysis. Human factors run through the pathway: design for people as they are, not as the rules say. Learning from these resources does not make a device family part of your competence: get peer review from an engineer experienced in it.</p>${!FSEL.has('Mechanical') ? `<p class="nudge" role="status" style="margin:8px 0 0">Certificates of examination must be issued by a CPEng with a mechanical engineering qualification. Add Mechanical as your home field so your technical resources are right.</p>` : ''}</div>`; }
+const tpNotes = () => [
+  FSEL.has('General Practice') && FSEL.size === 1 ? 'General Practice is a learning pathway: add your home field too, such as Structural or Civil.' : '',
+  FSEL.has('Recreation Safety') && !FSEL.has('Mechanical') ? 'Recreation Safety is a learning pathway: add Mechanical, because certificates of examination need a CPEng with a mechanical qualification.' : '',
+].filter(Boolean).map(t => `<p class="nudge" role="status" style="margin:10px 0 0">${t}</p>`).join('');
 const tpBoxes = () => (FSEL.has('General Practice') ? gpBox() : '') + (FSEL.has('Recreation Safety') ? rsBox() : '');
 const secLabel = () => { const a = [...SSEL]; return [a.filter(x => !isMs(x)).length ? 'Structural: ' + a.filter(x => !isMs(x)).map(x => SECN[x]).join(', ') : '', a.filter(isMs).length ? 'Mechanical: ' + a.filter(isMs).map(x => SECN[x]).join(', ') : ''].filter(Boolean).join('; '); };
-function mechChips() { return `<div class="sectorbox"><h4>Mechanical: what are you working towards?</h4><p class="hint" style="margin:0 0 6px">Pick one or more sub-disciplines. Until you pick, all mechanical resources show. Professional, foundation, simulation, human factors and failure case-study resources show for every mechanical engineer. Some sub-disciplines carry their own authorisations, such as PECPR design verification, aviation licences or amusement device examination: CPEng alone does not confer them.</p><div class="providers">${MSECTORS.map(x => `<button class="chip" data-sector="${x[0]}" aria-pressed="${SSEL.has(x[0])}">${esc(x[1])}</button>`).join('')}</div></div>`; }
-function sectorChips() { return `<div class="sectorbox"><h4>Structural: what are you working towards?</h4><p class="hint" style="margin:0 0 6px">Pick one or more. Until you pick, all structural resources show.</p><div class="providers">${SECTORS.map(x => `<button class="chip" data-sector="${x[0]}" aria-pressed="${SSEL.has(x[0])}">${esc(x[1])}</button>`).join('')}</div></div>`; }
+function mechChips(short) { return `<div class="sectorbox"><h4>Mechanical: what are you working towards?</h4><p class="hint" style="margin:0 0 6px">${short ? 'Optional. Pick any that apply.' : 'Pick one or more sub-disciplines. Until you pick, all mechanical resources show. Professional, foundation, simulation, human factors and failure case-study resources show for every mechanical engineer. Some sub-disciplines carry their own authorisations, such as PECPR design verification, aviation licences or amusement device examination: CPEng alone does not confer them.'}</p><div class="providers">${MSECTORS.map(x => `<button class="chip" data-sector="${x[0]}" aria-pressed="${SSEL.has(x[0])}">${esc(x[1])}</button>`).join('')}</div></div>`; }
+function sectorChips(short) { return `<div class="sectorbox"><h4>Structural: what are you working towards?</h4><p class="hint" style="margin:0 0 6px">${short ? 'Optional. Pick any that apply.' : 'Pick one or more. Until you pick, all structural resources show.'}</p><div class="providers">${SECTORS.map(x => `<button class="chip" data-sector="${x[0]}" aria-pressed="${SSEL.has(x[0])}">${esc(x[1])}</button>`).join('')}</div></div>`; }
 try { state.done = JSON.parse(localStorage.getItem('cpeng-map-progress') || '{}') || {}; } catch (_) { state.done = {}; }
 function save() { try { localStorage.setItem('cpeng-map-progress', JSON.stringify(state.done)); } catch (_) {} }
 const $ = id => document.getElementById(id);
@@ -2511,7 +2534,7 @@ function renderProviders() {
 
 function renderTop() {
   const n = EL.filter(e => state.done[e.id]).length;
-  const nt = Object.keys(plan.ev || {}).filter(k => k.startsWith('gp-') && (plan.ev[k] || []).length).length; $('progress').innerHTML = `Professional elements with evidence: <b>${n} of 12</b>${nt ? ` · topics with evidence: <b>${nt}</b>` : ''}`;
+  const nt = Object.keys(plan.ev || {}).filter(k => k.startsWith('gp-') && (plan.ev[k] || []).length).length; if ($('progress')) $('progress').innerHTML = `Professional elements with evidence: <b>${n} of 12</b>${nt ? ` · topics with evidence: <b>${nt}</b>` : ''}`;
 }
 
 function renderFields() {
@@ -2616,20 +2639,20 @@ function resFor_el_year(id, y) { return sortRes(visRes().filter(r => r.els.inclu
 function earlierRes(id, y) { return sortRes(visRes().filter(r => r.els.includes(id) && r.y < y && r.rf !== y)); }
 
 function pickRow(id, r, chosen, showYear) {
-  return `<div class="pickrow"><label><input type="checkbox" data-pick="${id}" value="${esc(r.t)}" aria-label="Add ${esc(r.t)} to my Year ${plan.year} plan" ${chosen.has(r.t) ? 'checked' : ''}><span>${esc(r.t)}<br><span class="meta">${r.rf === plan.year ? '<b>Refresher</b> · ' : ''}${showYear ? 'Year ' + r.y + ' · ' : ''}${r.nz ? '<span class="badge nz">NZ</span> ' : ''}${esc(r.by)} · ${r.k ? KIND[r.k] + ' · ' : ''}${r.a === 'members' ? '<span class="badge acc-members">Members</span>' : ACC[r.a]}${r.p ? ' (' + esc(r.p) + ')' : ''}${isCross(r) && !(r.ft && FSEL.has('Fire')) ? ' · cross-field' : ''}${r.lv && r.gm && FSEL.has('General Practice') ? ` · <span class="badge lv" title="Draft GP BoKS depth">Depth: ${r.lv.map(x => LVL[x]).join(', ')}</span>` : ''}${r.cv ? `<br><i>${esc(r.cv)}</i>` : ''}</span></span></label>${r.u ? `<a class="pickopen" href="${esc(r.u)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.t)} (new tab)">Open</a>` : ''}</div>`;
+  return `<div class="pickrow"><label><input type="checkbox" data-pick="${id}" value="${esc(r.t)}" aria-label="Add ${esc(r.t)} to my Year ${plan.year} plan" ${chosen.has(r.t) ? 'checked' : ''}><span>${esc(r.t)}<br><span class="meta">${r.rf === plan.year ? '<b>Refresher</b> · ' : ''}${showYear ? 'Year ' + r.y + ' · ' : ''}${r.nz ? '<span class="badge nz">NZ</span> ' : ''}${esc(r.by)} · ${r.k ? KIND[r.k] + ' · ' : ''}${r.a === 'members' ? '<span class="badge acc-members">Members</span>' : ACC[r.a]}${isCross(r) && !(r.ft && FSEL.has('Fire')) ? ' · cross-field' : ''}${r.lv && r.gm && FSEL.has('General Practice') ? ` · <span class="badge lv" title="Draft GP BoKS depth">Depth: ${r.lv.map(x => LVL[x]).join(', ')}</span>` : ''}${r.cv ? `<br><i>${esc(r.cv)}</i>` : ''}</span></span></label>${r.u ? `<a class="pickopen" href="${esc(r.u)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.t)} (new tab)">Open</a>` : ''}</div>`;
 }
 
 function optionGroups(id, list, chosen, showYear) {
   const g = groupBy(list, id).map(x => ({ ...x, v: rankPick(x.v), nz: x.v.filter(r => r.nz).length }));
   g.sort((a, b) => (b.fit - a.fit) || ((a.k === 'Other options') - (b.k === 'Other options')) || ((b.nz > 0) - (a.nz > 0)) || (b.v.length - a.v.length));
-  const TOP = 3;
+  const TOP = 2;
   const card = x => {
     const first = x.v.filter((r, i) => i < TOP || chosen.has(r.t)), rest = x.v.filter(r => !first.includes(r));
     return `<div class="optgroup"><h5>${esc(x.k)} <small>${x.v.length} option${x.v.length > 1 ? 's' : ''}${x.nz ? `, ${x.nz} from NZ` : ''}</small>${x.fit ? '<span class="fit">Suits your role</span>' : ''}</h5><div class="picks">${first.map(r => pickRow(id, r, chosen, showYear)).join('')}</div>${rest.length ? `<details class="more-opts"><summary>${rest.length} more option${rest.length > 1 ? 's' : ''}</summary><div class="picks">${rest.map(r => pickRow(id, r, chosen, showYear)).join('')}</div></details>` : ''}</div>`;
   };
   let main = g, other = [];
   if (RSEL.size) { main = g.filter(x => x.fit || x.k.endsWith('technical') || x.k.startsWith('Cross-field') || x.k.startsWith('General practice') || !x.v.some(r => r.roles.length)); other = g.filter(x => !main.includes(x)); }
-  const SHOW = 4, lead = main.slice(0, SHOW), more = main.slice(SHOW).concat(other);
+  const SHOW = 2, lead = main.slice(0, SHOW), more = main.slice(SHOW).concat(other);
   const n = more.reduce((k, x) => k + x.v.length, 0);
   return lead.map(card).join('') + (more.length ? `<details class="catch"><summary>More topics (${more.length} topic${more.length > 1 ? 's' : ''}, ${n} option${n > 1 ? 's' : ''})</summary><div style="margin-top:6px">${more.map(card).join('')}</div></details>` : '');
 }
@@ -2690,8 +2713,8 @@ function renderSetup() {
   el.className = 'card setup';
   const st = WZ.step, bar = `<div class="wzbar">${['Year','Fields','Role','Rate','Done'].map((x, i) => (i + 1 < st ? `<button class="done" data-wzgo="${i + 1}" aria-label="Go back to step ${i + 1}: ${x}">${i + 1}. ${x}</button>` : `<span class="${i + 1 === st ? 'on' : ''}"${i + 1 === st ? ' aria-current="step"' : ''}>${i + 1}. ${x}</span>`)).join('')}</div>`;
   let body = '';
-  if (st === 2) body = `<h2>Which practice fields are you working towards?</h2><p class="hint">Pick one or more. Professional resources apply whatever you choose. General Practice and Recreation Safety are learning pathways, not registered fields; pick your home field too (Mechanical for Recreation Safety).</p><div class="providers">${FIELDS.map(f => `<button class="chip" data-field="${esc(f)}" aria-pressed="${FSEL.has(f)}">${esc(fname(f))}</button>`).join('')}</div>
-    ${FSEL.has('Structural') ? sectorChips() : ''}${FSEL.has('Mechanical') ? mechChips() : ''}${tpBoxes()}
+  if (st === 2) body = `<h2>Which practice fields are you working towards?</h2><p class="hint">Pick one or more. Professional resources apply whatever you choose. </p><div class="providers">${FIELDS.map(f => `<button class="chip" data-field="${esc(f)}" aria-pressed="${FSEL.has(f)}">${esc(fname(f))}</button>`).join('')}</div>
+    ${FSEL.has('Structural') ? sectorChips(true) : ''}${FSEL.has('Mechanical') ? mechChips(true) : ''}${tpNotes()}
     <div class="wznav"><button class="btn" data-wz="back">← Back</button><button class="btn primary" data-wz="next">${FSEL.size ? 'Next' : 'Skip for now'}</button></div>`;
   else if (st === 3) body = `<h2>What kind of work do you do, or want to move into?</h2><p class="hint">Pick any that apply. Options that suit your role are shown first.</p><div class="providers">${ROLES.map(r => `<button class="chip" data-role="${r[0]}" aria-pressed="${RSEL.has(r[0])}">${esc(r[1])}</button>`).join('')}</div>
     <div class="wznav"><button class="btn" data-wz="back">← Back</button><button class="btn primary" data-wz="next">${RSEL.size ? 'Next' : 'Skip'}</button></div>`;
@@ -2715,7 +2738,7 @@ function renderSetup() {
     else body = `<h2>${g.length ? `You have ${g.length} gap${g.length > 1 ? 's' : ''} for Year ${y}` : inc ? `No gaps among the ${nr} elements you rated` : `No gaps found for Year ${y}`}</h2>${incMsg}
       ${g.length ? `<ul class="tight">${g.map(e => `<li><b>(${e.id}) ${esc(e.name)}</b>: ${PLAIN[rating(e.id, y).l].toLowerCase()}; by the end of Year ${y} aim for “${PLAIN[target(e, y)].toLowerCase()}”</li>`).join('')}</ul>
       <p class="hint">Most people make progress on 3–4 elements a year. We’ll start your plan with the ${Math.min(4, g.length)} biggest gaps; you can change this.</p>` : (inc ? '<p class="hint">Rate the rest to check for other gaps, or pick an element to stretch in your plan.</p>' : '<p class="hint">Good place to be. Pick an element to stretch in your plan.</p>')}
-      <div class="wznav"><button class="btn" data-wz="back">← Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>${gpOn() ? `<details class="wz-tp"><summary>Optional: rate two or three ${esc(tpOn().map(p => p.f).join(' and '))} work topics now</summary><p class="hint" style="margin:6px 0">Rate only the topics your work involves; the rest stay unrated and you can rate them later in My needs. Rated topics below the expected level become priorities in your plan.</p>${tpNeedsHTML()}</details>` : ''}`;
+      <div class="wznav"><button class="btn" data-wz="back">← Back</button>${inc ? '<button class="btn" data-wz="qrestart">Rate the rest</button>' : ''}<button class="btn primary" data-wz="finish">${g.length ? 'Plan for these gaps' : 'Go to my plan'}</button></div>`;
   }
   el.innerHTML = `<div class="wzhead"><h3>Guided set-up</h3><span class="wzlinks"><button class="linkbtn" data-wz="library">Just browse the resource library</button><button class="linkbtn" data-wz="restart">Start again</button><button class="linkbtn" data-wz="close">Close</button></span></div>${WZ.undo ? '<p class="nudge" style="margin:6px 0">Started again. <button class="linkbtn" data-wz="undo">Undo and restore my previous answers</button></p>' : ''}${bar}${body}`;
 }
@@ -2888,24 +2911,62 @@ function _renderPlan() {
   $('plan-goal').value = P.goal || '';
   $('plan-goal').placeholder = 'For example: ' + (y <= 1 ? 'prepare a small design calculation under supervision and close out the reviewer’s comments by March' : y <= 3 ? 'design a small package myself, with a senior engineer checking it, by June' : y <= 5 ? 'lead the design of a package and brief the people who check it' : 'lead a complex package, with recorded delegation and independent review');
   renderYears();
-  const head = `<div class="th">Element</div><div class="th">Aim by end of Year ${y}</div><div class="th">Where I am</div><div class="th">Gap</div><div class="th">Next 12 months</div>`;
   const focus = EL.filter(e => gapAt(e, y) > 0 || P.sel[e.id] || RO === e.id).sort((a, b) => (!!P.sel[b.id] - !!P.sel[a.id]) || ((gapAt(b, y) || 0) - (gapAt(a, y) || 0)));
   const unrated = EL.filter(e => !focus.includes(e) && !rating(e.id, y));
   const ok = EL.filter(e => !focus.includes(e) && rating(e.id, y));
-  const grid = list => `<div class="plan-table">${head}${list.map(e => rowHTML(e, y, P)).join('')}</div>`;
-  let h = gpOn() ? gpPlanHTML(y, P) : '';
-  h += focus.length ? `<h3 class="planh">${gpOn() ? 'Professional elements: ' : ''}Your gaps and focus for Year ${y}</h3>${grid(focus)}` : `<p class="gapbox none" style="margin-top:10px">${unrated.length === 12 ? 'Rate yourself to see your gaps. The quickest way is the guided set-up at the top.' : 'No gaps for this year. Open an element below to stretch it.'}</p>`;
-  if (unrated.length) h += `<details class="rowgroup" ${focus.length ? '' : 'open'}><summary>Not rated yet (${unrated.length})</summary>${grid(unrated)}</details>`;
-  if (ok.length) h += `<details class="rowgroup"><summary>On track (${ok.length})</summary>${grid(ok)}</details>`;
+  const foci = planFoci(P), n = foci.length;
+  if (!n) PLANPG = 0; else if (PLANPG > n + 1) PLANPG = n + 1;
+  document.body.dataset.planpg = PLANPG === 0 ? 'start' : PLANPG > n ? 'end' : 'focus';
+  let h = '';
+  if (PLANPG === 0) h = startPage(y, P, focus, unrated, ok, foci);
+  else if (PLANPG <= n) h = focusPage(y, P, foci[PLANPG - 1], PLANPG, n);
+  else h = `<p class="pgcount">Page ${n + 1} of ${n + 1}</p><div class="qbar"><i style="width:100%"></i></div><h3 class="planh">Your plan for Year ${y}</h3>`;
   $('plan-body').innerHTML = h;
-  const n = EL.filter(e => P.sel[e.id]).length;
-  $('plan-warn').textContent = n > 4 ? `${n} elements ticked. Plans with more than 3–4 focus elements are rarely completed; consider narrowing.` : '';
+  $('plan-warn').textContent = '';
   renderPlanSummary();
-  renderPlanBar();
   renderShare();
   renderFeedback();
 }
 
+let PLANPG = 0;
+function planFoci(P) { return EL.filter(e => P.sel[e.id]).map(e => ({ kind:'el', id:e.id, el:e, name:`(${e.id}) ${e.name}` })).concat(gpItems(P).map(g => ({ kind:'tp', id:g.id, mod:g.mod, p:g.p, name:g.name }))); }
+function elLine(e, y, P) {
+  const r = rating(e.id, y), gp = gapAt(e, y);
+  return `<label class="focusrow"><input type="checkbox" data-sel="${e.id}" ${P.sel[e.id] ? 'checked' : ''}><span><b>(${e.id}) ${esc(e.name)}</b><small>${r ? `Now: ${PLAIN[r.l].toLowerCase()} · aim: ${PLAIN[target(e, y)].toLowerCase()}${gp > 0 ? ` · <span class="gapflag">${gp} step${gp > 1 ? 's' : ''} to go</span>` : ''}` : `Not rated · aim: ${PLAIN[target(e, y)].toLowerCase()}`}</small></span></label>`;
+}
+function startPage(y, P, focus, unrated, ok, foci) {
+  const n = foci.length, nr = EL.filter(e => rating(e.id, y)).length;
+  let h = `<h3 class="planh">Choose what to develop in Year ${y}</h3>
+    <p class="hint" style="margin:4px 0 8px">${nr ? `Based on the ${nr} of 12 elements you rated.` : 'You haven’t rated yourself yet.'} Your biggest gaps are ticked. Three or four is plenty for a year. ${nr < 12 ? '<button class="linkbtn" data-wz="rate">Rate the rest</button>' : ''}</p>`;
+  h += focus.length ? focus.map(e => elLine(e, y, P)).join('') : '<p class="hint">No gaps for this year. Tick an element below to stretch it.</p>';
+  if (unrated.length) h += `<details class="rowgroup"><summary>Not rated yet (${unrated.length})</summary>${unrated.map(e => elLine(e, y, P)).join('')}</details>`;
+  if (ok.length) h += `<details class="rowgroup"><summary>On track (${ok.length})</summary>${ok.map(e => elLine(e, y, P)).join('')}</details>`;
+  h += tpOn().map(p => { const ids = p.T.flatMap(g => g.ids); return `<h3 class="planh">${esc(p.f)} topics</h3><p class="hint" style="margin:4px 0 8px">Pick the two or three topics your projects will involve this year.${ids.some(m => gpRating(m, y)) ? ' Priorities come from your ratings in My needs.' : ' Rate your topics in <a href="#view-needs">My needs</a> to see priorities.'}</p>
+    <div class="gptopics">${p.T.map(g => `<div><h4>${esc(g.name)}</h4><div class="gpchips">${g.ids.map(m => `<button data-gpt="${m}" aria-pressed="${!!P.sel['gp-' + m]}">${esc(p.M[m])}${gpPriority(m, y) ? ' <span class="prio">Priority</span>' : ''}</button>`).join('')}</div></div>`).join('')}</div>`; }).join('');
+  h += `<div class="pnav"><span class="hint">${n} selected</span>${n ? `<button class="btn primary" data-pnav="next">Next: plan ${n === 1 ? 'it' : 'each one'} →</button>` : '<span class="hint">Tick at least one to continue.</span>'}</div>`;
+  return h;
+}
+function focusPage(y, P, f, k, n) {
+  const chosen = new Set(P.res[f.id] || []);
+  let h = `<p class="pgcount">Page ${k} of ${n + 1}</p><div class="qbar"><i style="width:${(k / (n + 1)) * 100}%"></i></div><h3 class="planh">${esc(f.name)}</h3>`;
+  if (f.kind === 'el') {
+    const e = f.el, r = rating(e.id, y), t = target(e, y), nl = nextLv(r ? r.l : 'N'), gp = gapAt(e, y);
+    const now = resFor_el_year(e.id, y).filter(elOnly), old = earlierRes(e.id, y).filter(elOnly);
+    const lead = !now.length ? rankPick(old.filter(x => x.f && x.f.some(q => FSEL.has(q)))).slice(0, 2) : [];
+    h += `<p style="margin:6px 0 2px"><b>Aim by the end of Year ${y}: ${PLAIN[t]}.</b> ${esc(LV[e.id][t])}</p>${nl && nl !== t ? `<p style="margin:2px 0"><b>Your next step: ${PLAIN[nl]}.</b> ${esc(LV[e.id][nl])}</p>` : ''}
+      <h4 style="margin-top:12px">Choose one or two learning options</h4><p class="hint" style="margin:0 0 6px">Most growth comes from project work; these support it. NZ guidance is listed first.</p>
+      ${now.length ? optionGroups(e.id, now, chosen, false) : lead.length ? `<div class="picks">${lead.map(x => pickRow(e.id, x, chosen, true)).join('')}</div>` : '<p class="hint">No new options for this element this year.</p>'}
+      ${gp > 0 && old.length ? `<details class="catch"><summary>Resources you may already know (earlier years)</summary><div style="margin-top:6px">${optionGroups(e.id, old, chosen, true)}</div></details>` : ''}`;
+  } else {
+    const list = rankPick(RES.filter(x => x[f.p.key] === f.mod)), first = list.filter((x, i) => i < 3 || chosen.has(x.t)), rest = list.filter(x => !first.includes(x)), gr = gpRating(f.mod, y);
+    h += `<p class="hint" style="margin:6px 0">${gr ? `Now: ${GPL[gr.l]}. ` : ''}${Object.keys(f.p.exp).length ? `Expected: ${GPL[tpExp(f.mod)]}. ` : ''}Choose one or two learning options. NZ guidance is listed first.</p>
+      <div class="picks">${first.map(x => pickRow(f.id, x, chosen, true)).join('')}</div>
+      ${rest.length ? `<details class="more-opts"><summary>${rest.length} more option${rest.length > 1 ? 's' : ''}</summary><div class="picks">${rest.map(x => pickRow(f.id, x, chosen, true)).join('')}</div></details>` : ''}`;
+  }
+  h += `<p class="hint" style="margin:8px 0 0">${chosen.size} chosen.${chosen.size > 2 ? ' <span class="nudge">That’s plenty for one focus this year.</span>' : ''} You’ll record how you apply this in the learning record at the end.</p>
+    <div class="pnav"><button class="btn" data-pnav="back">← Back</button><button class="btn primary" data-pnav="next">${k < n ? `Next: ${esc(planFoci(P)[k].name)} →` : 'Next: my plan →'}</button></div>`;
+  return h;
+}
 function renderPlanBar() {
   const b = $('plan-bar'); if (!b) return;
   const y = plan.year, P = cur(), nr = EL.filter(e => rating(e.id, y)).length, nSel = EL.filter(e => P.sel[e.id]).length, nTp = gpItems(P).length;
@@ -2932,7 +2993,6 @@ function planText() {
     const r = rating(el.id, y);
     t += `(${el.id}) ${el.name}\n  Where I am: ${r ? PLAIN[r.l] : 'not rated'}; aim: ${PLAIN[target(el, y)]}; progress: ${STGN[(P.stage || {})[el.id] || 'planned']}\n`;
     if (P.how[el.id]) t += `  How: ${P.how[el.id]}\n`;
-    if ((P.hrs || {})[el.id] || (P.due || {})[el.id]) t += `  Effort: ${(P.hrs || {})[el.id] ? P.hrs[el.id] + ' h (my estimate)' : 'not estimated'}${(P.due || {})[el.id] ? '; target ' + P.due[el.id] : ''}\n`;
     (P.res[el.id] || []).forEach(title => { const x = RES.find(q => q.t === title); if (x) t += `  - ${x.t} (${x.by}, ${ACC[x.a]}${x.p ? ', ' + x.p : ''}) ${x.u}\n`; });
     if (P.other[el.id]) t += `  Other support: ${P.other[el.id]}\n`;
     t += '\n';
@@ -2940,7 +3000,6 @@ function planText() {
   gpItems(P).forEach(g => {
     { const gr = gpRating(g.mod, y); t += `${g.name}\n  Now: ${gr ? GPL[gr.l] : 'not rated'}; progress: ${STGN[(P.stage || {})[g.id] || 'planned']}\n`; }
     if (P.how[g.id]) t += `  How: ${P.how[g.id]}\n`;
-    if ((P.hrs || {})[g.id] || (P.due || {})[g.id]) t += `  Effort: ${(P.hrs || {})[g.id] ? P.hrs[g.id] + ' h (my estimate)' : 'not estimated'}${(P.due || {})[g.id] ? '; target ' + P.due[g.id] : ''}\n`;
     (P.res[g.id] || []).forEach(title => { const x = RES.find(q => q.t === title); if (x) t += `  - ${x.t} (${x.by}, ${ACC[x.a]}${x.p ? ', ' + x.p : ''}) ${x.u}\n`; });
     if (P.other[g.id]) t += `  Other support: ${P.other[g.id]}\n`;
     t += '\n';
@@ -2951,27 +3010,13 @@ function planText() {
 }
 
 function renderPlanSummary() {
-  const y = plan.year, P = cur(), sel = EL.filter(e => P.sel[e.id]);
-  const gpI = gpItems(P), evEls = evItems();
-  const evHTML = evEls.length ? `<div><h3>Evidence log</h3>${evEls.map(e => `<p style="margin:6px 0 0"><b>${esc(e.label)}</b></p><ul>${plan.ev[e.id].map(x => `<li>${x.d ? esc(x.d) + ': ' : ''}${esc(x.what)}${x.dec ? `; decision: ${esc(x.dec)}` : ''}${x.rev ? `; reviewed by ${esc(x.rev)}` : ''}${x.ref ? `; record: ${esc(x.ref)}` : ''}${x.out ? `; outcome: ${esc(x.out)}` : ''}</li>`).join('')}</ul>`).join('')}</div>` : '';
-  if (!sel.length && !gpI.length) { $('plan-summary').innerHTML = `<p class="hint" style="margin:0">Tick “Develop this” on at least one element${gpOn() ? ' or pick a pathway topic' : ''} to build your plan for this year.</p>` + evHTML; return; }
-  const allRes = [...new Set(sel.concat(gpI).flatMap(e => P.res[e.id] || []))].map(t => RES.find(r => r.t === t)).filter(Boolean);
-  const mem = allRes.filter(r => r.a === 'members').length;
-  const n = FSEL.size, nOff = [...FSEL].filter(f => f !== 'General Practice').length, cpd = 40 + 15 * Math.max(0, nOff - 1), tt = totals(allRes);
-  const nEl = sel.length, ids = sel.map(e => e.id).concat(gpI.map(g => g.id)), est = ids.reduce((a, k) => a + ((P.hrs || {})[k] || 0), 0), nEst = ids.filter(k => (P.hrs || {})[k]).length;
-  const load = nEl > 4 || allRes.length > 8 || (tt.hrs && tt.hrs > cpd) || est > cpd * 2;
-  const loadMsg = load || gpI.length > 3 ? `<p class="nudge" style="margin:6px 0 0">This is a full plan: ${nEl} element${nEl === 1 ? '' : 's'}${gpI.length ? `, ${gpI.length} pathway topic${gpI.length > 1 ? 's' : ''}` : ''} and ${allRes.length} resource${allRes.length === 1 ? '' : 's'}${tt.hrs ? `, about ${tt.hrs} hours` : ''}. Three or four elements and one or two resources each is plenty for a year; you can add more once these are done.</p>` : (nEst === ids.length && ids.length ? `<p class="hint" style="margin:6px 0 0">Your estimates total ${est} hours. Most growth will come from the project work you note under each focus.</p>` : `<p class="hint" style="margin:6px 0 0">${ids.length} focus${ids.length === 1 ? '' : 'es'} selected; effort ${nEst ? `estimated for ${nEst}` : 'not estimated yet'}. Add “My estimated hours” under each focus to check the plan fits your year.</p>`);
-  $('plan-summary').innerHTML = `<div><h3>Plan summary · Year ${y}</h3>${P.goal ? `<p style="margin:4px 0 0"><b>Goal:</b> ${esc(P.goal)}</p>` : ''}${n ? `<p style="margin:4px 0 0"><b>Practice fields:</b> ${esc([...FSEL].map(fplan).join(', '))}${SSEL.size ? ` · ${esc([...SSEL].map(x => SECN[x]).join(', '))}` : ''}</p>` : ''}${RSEL.size ? `<p style="margin:4px 0 0"><b>Role:</b> ${esc([...RSEL].map(r => ROLEN[r]).join(', '))}</p>` : ''}</div>
-    <div class="shortlist"><div><b>${allRes.length}</b><span>options chosen</span></div><div><b>${tt.cost ? (tt.from ? 'from ' : '') + '$' + tt.cost.toLocaleString('en-NZ') : '$0'}</b><span>known cost (NZD)${tt.unpriced ? `; ${tt.unpriced} paid item${tt.unpriced > 1 ? 's' : ''} without a price` : ''}</span></div><div><b>${nEst ? est + ' h' : 'Not estimated'}</b><span>my planned effort (my estimates)</span></div><div><b>${tt.hrs || '?'} of ${cpd}</b><span>CPD hours listed by providers, of the ${cpd}-hour yearly CPEng target${tt.hrs ? '' : ' (most items don’t list hours)'}</span></div>${mem ? `<div><b>${mem}</b><span>members-only resources</span></div>` : ''}</div>${loadMsg}
-    ${sel.map(el => { const r = rating(el.id, y), gp = gapAt(el, y); return `<div><b>(${el.id}) ${esc(el.name)}</b> · now: ${r ? PLAIN[r.l].toLowerCase() : 'not rated'}; aim: ${PLAIN[target(el, y)].toLowerCase()}${gp > 0 && openSince(el, y) < y ? ` · gap open since Year ${openSince(el, y)}` : ''} · <span class="stg">${STGN[(P.stage || {})[el.id] || 'planned']}</span>
-      ${P.how[el.id] ? `<br>${esc(P.how[el.id])}` : ''}${(P.hrs || {})[el.id] || (P.due || {})[el.id] ? `<br><small>${(P.hrs || {})[el.id] ? P.hrs[el.id] + ' h estimated' : ''}${(P.hrs || {})[el.id] && (P.due || {})[el.id] ? ' · ' : ''}${(P.due || {})[el.id] ? 'target ' + esc(P.due[el.id]) : ''}</small>` : ''}
-      ${(P.res[el.id] || []).length ? `<ul>${P.res[el.id].map(t => { const x = RES.find(q => q.t === t); return x ? `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> · ${esc(x.by)}${x.a === 'members' ? ' · Members' : ''}${x.p ? ' · ' + esc(x.p) : ''}</li>` : ''; }).join('')}</ul>` : ''}
-      ${P.other[el.id] ? `Other support: ${esc(P.other[el.id])}` : ''}</div>`; }).join('')}
-    ${gpI.map(g => `<div><b>${esc(g.name)}</b>${gpRating(g.mod, y) ? ` · now: ${GPL[gpRating(g.mod, y).l].toLowerCase()}` : ''} · <span class="stg">${STGN[(P.stage || {})[g.id] || 'planned']}</span>${P.how[g.id] ? `<br>${esc(P.how[g.id])}` : ''}
-      ${(P.res[g.id] || []).length ? `<ul>${P.res[g.id].map(t => { const x = RES.find(q => q.t === t); return x ? `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> · ${esc(x.by)}${x.a === 'members' ? ' · Members' : ''}${x.p ? ' · ' + esc(x.p) : ''}</li>` : ''; }).join('')}</ul>` : ''}
-      ${P.other[g.id] ? `Other support: ${esc(P.other[g.id])}` : ''}</div>`).join('')}
-    ${evHTML}
-    <p class="hint" style="margin:0">Review this plan with your mentor or manager. Prices and hours are as listed by providers; check before enrolling.</p>`;
+  const y = plan.year, P = cur(), foci = planFoci(P);
+  if (!foci.length) { $('plan-summary').innerHTML = '<p class="hint" style="margin:0">Choose at least one element or topic to build your plan.</p>'; return; }
+  const resList = id => (P.res[id] || []).map(t => RES.find(q => q.t === t)).filter(Boolean);
+  $('plan-summary').innerHTML = `<div>${P.goal ? `<p style="margin:0 0 4px"><b>Goal:</b> ${esc(P.goal)}</p>` : ''}${FSEL.size ? `<p style="margin:0 0 4px"><b>Practice fields:</b> ${esc([...FSEL].map(fplan).join(', '))}${SSEL.size ? ` · ${esc(secLabel())}` : ''}</p>` : ''}${RSEL.size ? `<p style="margin:0"><b>Role:</b> ${esc([...RSEL].map(r => ROLEN[r]).join(', '))}</p>` : ''}</div>
+    ${foci.map((f, i) => { const r = f.kind === 'el' ? rating(f.id, y) : null, L = resList(f.id); return `<div><b>${esc(f.name)}</b>${f.kind === 'el' ? ` · now: ${r ? PLAIN[r.l].toLowerCase() : 'not rated'}; aim: ${PLAIN[target(f.el, y)].toLowerCase()}` : (gpRating(f.mod, y) ? ` · now: ${GPL[gpRating(f.mod, y).l].toLowerCase()}` : '')}
+      ${L.length ? `<ul>${L.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> · ${esc(x.by)}</li>`).join('')}</ul>` : `<p class="hint" style="margin:2px 0">No learning option chosen. <button class="linkbtn" data-pgo="${i + 1}">Choose one</button></p>`}</div>`; }).join('')}
+    <p class="hint" style="margin:0">Review this plan with your mentor or manager, and agree the time, cost and support you need.</p>`;
 }
 
 // ---------- Pilot settings ----------
@@ -3162,7 +3207,7 @@ function setRating(id, l) {
 }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-wz],[data-wzgo],[data-wzyear],[data-wzexp],[data-gpr],[data-gpprio],[data-pstage],[data-ratepick],[data-ratebtn],[data-gpt],[data-evadd],[data-evdel]'); if (!b) return;
+  const b = e.target.closest('[data-wz],[data-wzgo],[data-wzyear],[data-wzexp],[data-gpr],[data-gpprio],[data-pstage],[data-ratepick],[data-ratebtn],[data-gpt],[data-evadd],[data-evdel],[data-pnav],[data-pgo]'); if (!b) return;
   const d = b.dataset;
   if (d.wz !== undefined) {
     const w = d.wz;
@@ -3191,7 +3236,7 @@ document.addEventListener('click', e => {
     else if (w === 'finish') {
       const y = plan.year, P = cur();
       EL.filter(x => gapAt(x, y) > 0).sort((a, b2) => gapAt(b2, y) - gapAt(a, y)).slice(0, 4).forEach(x => { P.sel[x.id] = true; });
-      savePlan(); WZ.open = false; setupDone = true; markSetup(); renderPlan(); renderSetup();
+      savePlan(); WZ.open = false; setupDone = true; markSetup(); PLANPG = 0; renderPlan(); renderSetup();
       showView('plan'); return;
     }
     renderSetup(); if (w === 'close') showView(VIEW); else if (w !== 'rate' && w !== 'open') $('setup').scrollIntoView({block:'start'}); return;
@@ -3214,6 +3259,8 @@ document.addEventListener('click', e => {
     if (plan.gy[y][m] === l) delete plan.gy[y][m]; else plan.gy[y][m] = l; const g = b.closest('[data-gpg]'); WZ.gpo = g ? g.dataset.gpg : null;
     savePlan(); const sy = window.scrollY; renderPlan(); if (WZ.open) renderSetup(); window.scrollTo(0, sy); const nb = document.querySelector(`[data-gpr="${d.gpr}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
   if (d.gpprio) { const P = cur(), tp = TPW.find(x => x.f === d.gpprio) || TPW[0]; tp.T.flatMap(g => g.ids).filter(m => gpPriority(m)).sort((a, b) => (LRK[gpRating(a).l] - LRK[tpExp(a)]) - (LRK[gpRating(b).l] - LRK[tpExp(b)])).slice(0, 3).forEach(m => { P.sel['gp-' + m] = true; }); savePlan(); renderPlan(); return; }
+  if (d.pgo) { PLANPG = Number(d.pgo); renderPlan(); const t = document.querySelector('#plan-body .planh'); if (t) t.scrollIntoView({ block: 'start' }); return; }
+  if (d.pnav) { const n = planFoci(cur()).length; PLANPG = d.pnav === 'next' ? Math.min(n + 1, PLANPG + 1) : d.pnav === 'back' ? Math.max(0, PLANPG - 1) : 0; renderPlan(); const t = document.querySelector(PLANPG ? '#plan-body .planh' : '#plan h2'); (t || $('plan')).scrollIntoView({ block: 'start' }); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } return; }
   if (d.gpt) { const P = cur(), k = 'gp-' + d.gpt, add = !P.sel[k]; if (P.sel[k]) delete P.sel[k]; else P.sel[k] = true; savePlan(); renderPlan();
     if (add && b.closest('.gpchips')) { const c = document.querySelector(`.gpcard [data-gpt="${CSS.escape(d.gpt)}"]`); const card = c && c.closest('.gpcard'); if (card) { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); const h = card.querySelector('h4'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } }
     return; }
@@ -3230,7 +3277,7 @@ document.addEventListener('click', e => {
 
 $('plan').addEventListener('change', e => {
   const t = e.target, P = cur();
-  if (t.id === 'plan-year') { plan.year = Number(t.value); savePlan(); renderPlan(); return; }
+  if (t.id === 'plan-year') { plan.year = Number(t.value); PLANPG = 0; savePlan(); renderPlan(); return; }
   if (t.dataset.sel) { P.sel[t.dataset.sel] = t.checked; if (!t.checked) delete P.sel[t.dataset.sel]; savePlan(); renderPlan(); return; }
   if (t.dataset.pick) { const id = t.dataset.pick, c = new Set(P.res[id] || []); t.checked ? c.add(t.value) : c.delete(t.value); P.res[id] = [...c]; savePlan(); renderPlan(); return; }
   if (t.id === 'plan-file' && t.files && t.files[0]) {
